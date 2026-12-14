@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expense Tracker</title>
+<style>
+  :root {
+    --bg: #f3f5f4;
+    --surface: #ffffff;
+    --ink: #14211c;
+    --muted: #5f6f68;
+    --line: #dde3e0;
+    --brand: #0f5c46;
+    --brand-dark: #0a4433;
+    --brand-tint: #e4f1ec;
+    --warn: #b26a00;
+    --danger: #b3261e;
+    --danger-tint: #fbe9e7;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  h1, h2, h3, p { margin: 0; }
+  [hidden] { display: none !important; }
+  button, input, select { font: inherit; color: inherit; }
+
+  .btn {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--brand); color: var(--brand); }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .btn.primary:hover { background: var(--brand-dark); color: #fff; }
+  .btn.danger { color: var(--danger); }
+  .btn.danger:hover { border-color: var(--danger); color: var(--danger); }
+  .btn.small { padding: 5px 10px; font-size: 13px; }
+  .btn.link { border: 0; background: none; padding: 0; color: var(--brand); }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+  label { display: block; font-weight: 600; font-size: 13px; margin-bottom: 5px; }
+  .field { margin-bottom: 14px; }
+  input[type=text], input[type=password], input[type=tel], input[type=number], input[type=date], select {
+    width: 100%;
+    padding: 9px 11px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+  }
+  .error { color: var(--danger); font-size: 13px; min-height: 18px; margin-bottom: 8px; }
+
+  /* Login */
+  #loginView {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: linear-gradient(160deg, #0f5c46 0%, #0a4433 55%, #14211c 100%);
+  }
+  .login-card {
+    width: 100%;
+    max-width: 380px;
+    background: var(--surface);
+    border-radius: 16px;
+    padding: 30px 28px 26px;
+    box-shadow: 0 20px 50px rgba(0,0,0,.3);
+  }
+  .login-card h1 { font-size: 24px; }
+  .login-card .sub { color: var(--muted); margin: 4px 0 22px; }
+  .check { display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: 14px; margin-bottom: 14px; }
+  .check input { width: 16px; height: 16px; accent-color: var(--brand); }
+  .login-card .btn { width: 100%; padding: 10px; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 14px; }
+
+  /* App */
+  header.top {
+    background: var(--brand);
+    color: #fff;
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  header.top h1 { font-size: 20px; margin-right: auto; }
+  .month { display: flex; align-items: center; gap: 6px; }
+  .month button {
+    width: 30px; height: 30px; border-radius: 8px; border: 1px solid rgba(255,255,255,.4);
+    background: transparent; color: #fff; cursor: pointer; font-size: 16px; line-height: 1;
+  }
+  .month button:hover { background: rgba(255,255,255,.15); }
+  .month span { min-width: 130px; text-align: center; font-weight: 600; }
+  .who { font-size: 14px; opacity: .9; }
+  header.top .btn { background: transparent; color: #fff; border-color: rgba(255,255,255,.4); }
+  header.top .btn:hover { background: rgba(255,255,255,.15); color: #fff; border-color: #fff; }
+
+  main { max-width: 1080px; margin: 0 auto; padding: 24px; }
+  .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .tile {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+  .tile .k { font-size: 13px; color: var(--muted); font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+  .tile .v { font-size: 28px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .tile .hint { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .tile.over .v { color: var(--danger); }
+  .tile.near .v { color: var(--warn); }
+  .bar { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: 16px; }
+  .bar i { display: block; height: 100%; background: var(--brand); border-radius: 99px; transition: width .3s; }
+  .bar.near i { background: var(--warn); }
+  .bar.over i { background: var(--danger); }
+
+  .section-head { display: flex; align-items: center; gap: 12px; margin: 30px 0 12px; flex-wrap: wrap; }
+  .section-head h2 { font-size: 18px; margin-right: auto; }
+  .section-head select { width: auto; padding: 7px 10px; }
+
+  .users { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+  .user {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .user .id { display: flex; gap: 12px; align-items: center; }
+  .avatar {
+    width: 42px; height: 42px; border-radius: 50%; flex: none;
+    background: var(--brand-tint); color: var(--brand);
+    display: grid; place-items: center; font-weight: 700; font-size: 17px;
+  }
+  .user .name { font-weight: 700; font-size: 16px; overflow-wrap: anywhere; }
+  .user .meta { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+  .user .spent { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .user .detail { font-size: 13px; color: var(--muted); }
+  .user .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }
+
+  .empty {
+    background: var(--surface);
+    border: 1px dashed var(--line);
+    border-radius: var(--radius);
+    padding: 28px;
+    text-align: center;
+    color: var(--muted);
+  }
+
+  .table-wrap { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--line); }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  tr:last-child td { border-bottom: 0; }
+  td.amt, th.amt { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  td.act { text-align: right; white-space: nowrap; }
+  td.item { overflow-wrap: anywhere; }
+  .pill { font-size: 12px; background: var(--brand-tint); color: var(--brand); padding: 2px 9px; border-radius: 99px; font-weight: 600; white-space: nowrap; }
+
+  dialog {
+    border: 0;
+    border-radius: 14px;
+    padding: 24px;
+    width: min(420px, calc(100vw - 32px));
+    box-shadow: 0 20px 50px rgba(0,0,0,.3);
+    color: var(--ink);
+  }
+  dialog::backdrop { background: rgba(20,33,28,.5); }
+  dialog h3 { font-size: 19px; margin-bottom: 16px; }
+  dialog p { margin-bottom: 16px; color: var(--muted); }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+
+  #voiceBtn.listening { background: var(--danger-tint); border-color: var(--danger); color: var(--danger); }
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+    width: max-content; max-width: calc(100vw - 32px);
+    background: var(--ink); color: #fff;
+    padding: 12px 16px; border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.3);
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    z-index: 10;
+  }
+  .toast button { border: 0; background: none; color: #8fe0c4; font-weight: 700; cursor: pointer; padding: 0; }
+
+  @media (max-width: 720px) {
+    .summary { grid-template-columns: 1fr; }
+    main { padding: 16px; }
+    header.top { padding: 12px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ Login page ============ -->
+<section id="loginView" hidden>
+  <form class="login-card" id="loginForm" autocomplete="off" novalidate>
+    <h1>Expense Tracker</h1>
+    <p class="sub" id="loginSub">Sign in to continue</p>
+    <div class="field">
+      <label for="lUser">Username</label>
+      <input type="text" id="lUser" maxlength="30" required>
+    </div>
+    <div class="field">
+      <label for="lPass">Password</label>
+      <input type="password" id="lPass" maxlength="60" required>
+    </div>
+    <div class="field" id="lConfirmField" hidden>
+      <label for="lConfirm">Confirm password</label>
+      <input type="password" id="lConfirm" maxlength="60">
+    </div>
+    <label class="check"><input type="checkbox" id="lRemember"> Remember me</label>
+    <div class="error" id="loginError" role="alert"></div>
+    <button class="btn primary" type="submit" id="loginBtn">Log in</button>
+    <p class="note" id="loginNote"></p>
+  </form>
+</section>
+
+<!-- ============ Main page ============ -->
+<section id="appView" hidden>
+  <header class="top">
+    <h1>Expense Tracker</h1>
+    <div class="month">
+      <button type="button" id="prevMonth" aria-label="Previous month">&#8249;</button>
+      <span id="monthLabel"></span>
+      <button type="button" id="nextMonth" aria-label="Next month">&#8250;</button>
+    </div>
+    <span class="who" id="whoLabel"></span>
+    <button class="btn small" type="button" id="logoutBtn">Log out</button>
+  </header>
+
+  <main>
+    <div class="summary">
+      <div class="tile">
+        <div class="k">Monthly Budget <button class="btn small primary" type="button" id="editBudgetBtn">Set budget</button></div>
+        <div class="v" id="budgetValue"></div>
+        <div class="hint" id="budgetHint"></div>
+      </div>
+      <div class="tile">
+        <div class="k">Total Spending</div>
+        <div class="v" id="totalValue"></div>
+        <div class="hint">All users, this month</div>
+      </div>
+      <div class="tile" id="remainTile">
+        <div class="k">Money Remaining</div>
+        <div class="v" id="remainValue"></div>
+        <div class="hint">Monthly Budget &minus; Total Spending</div>
+      </div>
+    </div>
+    <div class="bar" id="bar"><i id="barFill"></i></div>
+
+    <div class="section-head">
+      <h2>Users</h2>
+      <button class="btn" type="button" id="addUserBtn">+ Add user</button>
+      <button class="btn" type="button" id="voiceBtn" title='Say something like "Asha spent 500 on groceries by UPI"'>&#127908; Speak expense</button>
+      <button class="btn primary" type="button" id="addExpenseBtn">+ Add expense</button>
+    </div>
+    <div class="users" id="userList"></div>
+
+    <div class="section-head">
+      <h2>Expenses</h2>
+      <select id="filterUser" aria-label="Filter by user"></select>
+    </div>
+    <div id="expenseList"></div>
+  </main>
+</section>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden>
+  <span id="toastText"></span>
+  <span id="toastActions"></span>
+</div>
+
+<!-- ============ Add / edit user ============ -->
+<dialog id="userDialog">
+  <form id="userForm" novalidate>
+    <h3 id="userDialogTitle">Add user</h3>
+    <div class="field">
+      <label for="uName">Name</label>
+      <input type="text" id="uName" maxlength="40" required>
+    </div>
+    <div class="field">
+      <label for="uRelation">Relation</label>
+      <select id="uRelation">
+        <option>Self</option><option>Spouse</option><option>Father</option><option>Mother</option>
+        <option>Son</option><option>Daughter</option><option>Brother</option><option>Sister</option>
+        <option>Friend</option><option>Other</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="uMobile">Mobile Number</label>
+      <input type="tel" id="uMobile" inputmode="numeric" maxlength="10" placeholder="10-digit number" required>
+    </div>
+    <div class="error" id="userError" role="alert"></div>
+    <div class="dialog-actions">
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn primary" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ============ Add / edit expense ============ -->
+<dialog id="expenseDialog">
+  <form id="expenseForm" novalidate>
+    <h3 id="expenseDialogTitle">Add expense</h3>
+    <div class="field">
+      <label for="eItem">Item / Service</label>
+      <input type="text" id="eItem" maxlength="60" required>
+    </div>
+    <div class="field">
+      <label for="eAmount">Amount (&#8377;)</label>
+      <input type="number" id="eAmount" min="0.01" step="0.01" inputmode="decimal" required>
+    </div>
+    <div class="field">
+      <label for="eMode">Mode of payment</label>
+      <select id="eMode">
+        <option>Cash</option><option>UPI</option><option>Debit Card</option>
+        <option>Credit Card</option><option>Net Banking</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="eUser">User</label>
+      <select id="eUser"></select>
+    </div>
+    <div class="field">
+      <label for="eDate">Date</label>
+      <input type="date" id="eDate" required>
+    </div>
+    <div class="error" id="expenseError" role="alert"></div>
+    <div class="dialog-actions">
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn primary" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ============ Monthly budget ============ -->
+<dialog id="budgetDialog">
+  <form id="budgetForm" novalidate>
+    <h3>Monthly Budget</h3>
+    <div class="field">
+      <label for="bAmount">Budget per month (&#8377;)</label>
+      <input type="number" id="bAmount" min="0" step="1" inputmode="decimal" required>
+    </div>
+    <div class="error" id="budgetError" role="alert"></div>
+    <div class="dialog-actions">
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn primary" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ============ Confirm delete ============ -->
+<dialog id="confirmDialog">
+  <h3>Please confirm</h3>
+  <p id="confirmText"></p>
+  <div class="dialog-actions">
+    <button class="btn" type="button" data-close>Cancel</button>
+    <button class="btn danger" type="button" id="confirmYes">Delete</button>
+  </div>
+</dialog>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORE_KEY = 'et.data.v1';
+  var SESSION_KEY = 'et.session';
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---------- Data ----------
+  var data = load();
+  function load() {
+    try {
+      var d = JSON.parse(localStorage.getItem(STORE_KEY));
+      if (d && Array.isArray(d.users) && Array.isArray(d.expenses)) return d;
+    } catch (e) {}
+    return { account: null, budget: 0, users: [], expenses: [] };
+  }
+  function save() { localStorage.setItem(STORE_KEY, JSON.stringify(data)); }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+  var moneyWhole = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+  var moneyPaise = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function fmt(n) {
+    n = Math.round(n * 100) / 100;
+    return (n % 1 === 0 ? moneyWhole : moneyPaise).format(n);
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function todayStr() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function fmtDate(s) {
+    var p = s.split('-');
+    return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  // ---------- Login ----------
+  // The password is stored only as a salted hash in this browser. It keeps the
+  // tracker private on a shared computer; it is not a server-side account.
+  function hash(salt, password) {
+    var text = salt + ':' + password;
+    if (window.crypto && crypto.subtle && window.TextEncoder) {
+      return crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)).then(function (buf) {
+        return Array.prototype.map.call(new Uint8Array(buf), function (b) { return pad16(b); }).join('');
+      });
+    }
+    var h = 2166136261; // fallback when Web Crypto is unavailable
+    for (var i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return Promise.resolve('f' + (h >>> 0).toString(16));
+  }
+  function pad16(b) { return (b < 16 ? '0' : '') + b.toString(16); }
+
+  function isLoggedIn() {
+    return sessionStorage.getItem(SESSION_KEY) === '1' || localStorage.getItem(SESSION_KEY) === '1';
+  }
+  function showLogin() {
+    var first = !data.account;
+    $('appView').hidden = true;
+    $('loginView').hidden = false;
+    $('loginForm').reset();
+    $('loginError').textContent = '';
+    $('lConfirmField').hidden = !first;
+    $('loginSub').textContent = first ? 'Create your login to get started' : 'Sign in to continue';
+    $('loginBtn').textContent = first ? 'Create account' : 'Log in';
+    $('loginNote').textContent = first ? 'Your login and all expense data are saved only in this browser on this device.' : '';
+    $('lUser').focus();
+  }
+  $('loginForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var user = $('lUser').value.trim(), pass = $('lPass').value;
+    var err = $('loginError');
+    err.textContent = '';
+    if (!user || !pass) { err.textContent = 'Enter your username and password.'; return; }
+
+    if (!data.account) {
+      if (pass.length < 6) { err.textContent = 'Password must be at least 6 characters.'; return; }
+      if (pass !== $('lConfirm').value) { err.textContent = 'Passwords do not match.'; return; }
+      var salt = uid();
+      hash(salt, pass).then(function (h) {
+        data.account = { username: user, salt: salt, hash: h };
+        save();
+        startSession();
+      });
+    } else {
+      hash(data.account.salt, pass).then(function (h) {
+        if (user.toLowerCase() !== data.account.username.toLowerCase() || h !== data.account.hash) {
+          err.textContent = 'Incorrect username or password.';
+          return;
+        }
+        startSession();
+      });
+    }
+  });
+  function startSession() {
+    sessionStorage.setItem(SESSION_KEY, '1');
+    if ($('lRemember').checked) localStorage.setItem(SESSION_KEY, '1');
+    else localStorage.removeItem(SESSION_KEY);
+    showApp();
+  }
+  $('logoutBtn').addEventListener('click', function () {
+    sessionStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(SESSION_KEY);
+    showLogin();
+  });
+
+  // ---------- Main page ----------
+  var now = new Date();
+  var view = { y: now.getFullYear(), m: now.getMonth() };
+  function monthKey() { return view.y + '-' + pad(view.m + 1); }
+  function shiftMonth(d) {
+    var dt = new Date(view.y, view.m + d, 1);
+    view.y = dt.getFullYear(); view.m = dt.getMonth();
+    render();
+  }
+  $('prevMonth').addEventListener('click', function () { shiftMonth(-1); });
+  $('nextMonth').addEventListener('click', function () { shiftMonth(1); });
+
+  function showApp() {
+    $('loginView').hidden = true;
+    $('appView').hidden = false;
+    $('whoLabel').textContent = data.account ? data.account.username : '';
+    render();
+  }
+
+  function userById(id) {
+    for (var i = 0; i < data.users.length; i++) if (data.users[i].id === id) return data.users[i];
+    return null;
+  }
+
+  function render() {
+    var key = monthKey();
+    $('monthLabel').textContent = new Date(view.y, view.m, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+
+    var monthExp = data.expenses.filter(function (e) { return e.date.slice(0, 7) === key; });
+    var total = monthExp.reduce(function (s, e) { return s + e.amount; }, 0);
+    var budget = data.budget || 0;
+    var remaining = budget - total;
+
+    // Summary
+    $('budgetValue').textContent = budget ? fmt(budget) : 'Not set';
+    $('editBudgetBtn').textContent = budget ? 'Change budget' : 'Set budget';
+    $('budgetHint').textContent = budget ? 'Applies to every month' : 'Set a budget to track what is left';
+    $('totalValue').textContent = fmt(total);
+    $('remainValue').textContent = budget ? fmt(remaining) : '—';
+    var ratio = budget ? total / budget : 0;
+    var state = !budget ? '' : remaining < 0 ? 'over' : ratio >= 0.8 ? 'near' : '';
+    $('remainTile').className = 'tile ' + state;
+    $('bar').className = 'bar ' + state;
+    $('bar').hidden = !budget;
+    $('barFill').style.width = Math.min(100, ratio * 100) + '%';
+
+    // Users
+    var list = $('userList');
+    list.textContent = '';
+    if (!data.users.length) {
+      list.appendChild(el('div', 'empty', 'No users yet. Add the people whose spending you want to track.'));
+    }
+    data.users.forEach(function (u) {
+      var mine = monthExp.filter(function (e) { return e.userId === u.id; });
+      var spent = mine.reduce(function (s, e) { return s + e.amount; }, 0);
+      var last = mine.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; })[0];
+
+      var card = el('div', 'user');
+      var id = el('div', 'id');
+      id.appendChild(el('div', 'avatar', u.name.charAt(0).toUpperCase()));
+      var who = el('div');
+      who.appendChild(el('div', 'name', u.name));
+      who.appendChild(el('div', 'meta', u.relation + ' · ' + u.mobile));
+      id.appendChild(who);
+      card.appendChild(id);
+
+      var s = el('div');
+      s.appendChild(el('div', 'spent', fmt(spent)));
+      var share = total ? Math.round(spent / total * 100) : 0;
+      var detail = mine.length
+        ? mine.length + (mine.length === 1 ? ' expense' : ' expenses') + ' · ' + share + '% of total spending'
+        : 'No spending this month';
+      s.appendChild(el('div', 'detail', detail));
+      if (last) s.appendChild(el('div', 'detail', 'Last: ' + last.item + ' (' + fmt(last.amount) + ')'));
+      card.appendChild(s);
+
+      var act = el('div', 'actions');
+      var b1 = el('button', 'btn small primary', '+ Expense'); b1.type = 'button';
+      b1.addEventListener('click', function () { openExpense(null, u.id); });
+      var b2 = el('button', 'btn small', 'Edit'); b2.type = 'button';
+      b2.addEventListener('click', function () { openUser(u); });
+      var b3 = el('button', 'btn small danger', 'Delete'); b3.type = 'button';
+      b3.addEventListener('click', function () {
+        var n = data.expenses.filter(function (e) { return e.userId === u.id; }).length;
+        confirmDelete('Delete ' + u.name + (n ? ' and their ' + n + (n === 1 ? ' expense' : ' expenses') : '') + '? This cannot be undone.', function () {
+          data.users = data.users.filter(function (x) { return x.id !== u.id; });
+          data.expenses = data.expenses.filter(function (e) { return e.userId !== u.id; });
+          save(); render();
+        });
+      });
+      act.appendChild(b1); act.appendChild(b2); act.appendChild(b3);
+      card.appendChild(act);
+      list.appendChild(card);
+    });
+
+    // Filter
+    var filter = $('filterUser');
+    var chosen = filter.value;
+    filter.textContent = '';
+    filter.appendChild(new Option('All users', ''));
+    data.users.forEach(function (u) { filter.appendChild(new Option(u.name, u.id)); });
+    filter.value = userById(chosen) ? chosen : '';
+
+    // Expenses
+    var rows = monthExp.filter(function (e) { return !filter.value || e.userId === filter.value; })
+      .sort(function (a, b) { return a.date === b.date ? (a.id < b.id ? 1 : -1) : (a.date < b.date ? 1 : -1); });
+    var wrap = $('expenseList');
+    wrap.textContent = '';
+    if (!rows.length) {
+      wrap.appendChild(el('div', 'empty', 'No expenses recorded for this month.'));
+      return;
+    }
+    var tw = el('div', 'table-wrap');
+    var table = el('table');
+    var head = el('tr');
+    ['Date', 'Item / Service', 'User', 'Mode of payment'].forEach(function (h) { head.appendChild(el('th', '', h)); });
+    head.appendChild(el('th', 'amt', 'Amount'));
+    head.appendChild(el('th', '', ''));
+    var thead = el('thead'); thead.appendChild(head); table.appendChild(thead);
+    var tbody = el('tbody');
+    rows.forEach(function (e) {
+      var u = userById(e.userId);
+      var tr = el('tr');
+      tr.appendChild(el('td', '', fmtDate(e.date)));
+      tr.appendChild(el('td', 'item', e.item));
+      tr.appendChild(el('td', '', u ? u.name : '—'));
+      var m = el('td'); m.appendChild(el('span', 'pill', e.mode)); tr.appendChild(m);
+      tr.appendChild(el('td', 'amt', fmt(e.amount)));
+      var a = el('td', 'act');
+      var ed = el('button', 'btn small', 'Edit'); ed.type = 'button';
+      ed.addEventListener('click', function () { openExpense(e); });
+      var del = el('button', 'btn small danger', 'Delete'); del.type = 'button';
+      del.style.marginLeft = '6px';
+      del.addEventListener('click', function () {
+        confirmDelete('Delete "' + e.item + '" (' + fmt(e.amount) + ')?', function () {
+          data.expenses = data.expenses.filter(function (x) { return x.id !== e.id; });
+          save(); render();
+        });
+      });
+      a.appendChild(ed); a.appendChild(del);
+      tr.appendChild(a);
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    tw.appendChild(table);
+    wrap.appendChild(tw);
+  }
+  $('filterUser').addEventListener('change', render);
+
+  // ---------- Dialogs ----------
+  Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (b) {
+    b.addEventListener('click', function () { b.closest('dialog').close(); });
+  });
+
+  // Add / edit user
+  var editingUser = null;
+  function openUser(u) {
+    editingUser = u || null;
+    $('userForm').reset();
+    $('userError').textContent = '';
+    $('userDialogTitle').textContent = u ? 'Edit user' : 'Add user';
+    if (u) { $('uName').value = u.name; $('uRelation').value = u.relation; $('uMobile').value = u.mobile; }
+    $('userDialog').showModal();
+  }
+  $('addUserBtn').addEventListener('click', function () { openUser(null); });
+  $('uMobile').addEventListener('input', function () { this.value = this.value.replace(/\D/g, ''); });
+  $('userForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var name = $('uName').value.trim(), mobile = $('uMobile').value.trim(), err = $('userError');
+    if (!name) { err.textContent = 'Enter a name.'; return; }
+    if (!/^\d{10}$/.test(mobile)) { err.textContent = 'Enter a valid 10-digit mobile number.'; return; }
+    var clash = data.users.some(function (x) { return x.mobile === mobile && (!editingUser || x.id !== editingUser.id); });
+    if (clash) { err.textContent = 'Another user already has this mobile number.'; return; }
+    if (editingUser) {
+      editingUser.name = name; editingUser.relation = $('uRelation').value; editingUser.mobile = mobile;
+    } else {
+      data.users.push({ id: uid(), name: name, relation: $('uRelation').value, mobile: mobile });
+    }
+    save(); $('userDialog').close(); render();
+  });
+
+  // Add / edit expense
+  var editingExpense = null;
+  function openExpense(e, presetUserId) {
+    if (!data.users.length) { openUser(null); $('userError').textContent = 'Add a user first, then record their expense.'; return; }
+    editingExpense = e || null;
+    $('expenseForm').reset();
+    $('expenseError').textContent = '';
+    $('expenseDialogTitle').textContent = e ? 'Edit expense' : 'Add expense';
+    var sel = $('eUser');
+    sel.textContent = '';
+    data.users.forEach(function (u) { sel.appendChild(new Option(u.name + ' (' + u.relation + ')', u.id)); });
+    $('eDate').max = todayStr();
+    if (e) {
+      $('eItem').value = e.item; $('eAmount').value = e.amount; $('eMode').value = e.mode;
+      sel.value = e.userId; $('eDate').value = e.date;
+    } else {
+      if (presetUserId) sel.value = presetUserId;
+      else if ($('filterUser').value) sel.value = $('filterUser').value;
+      var isCurrent = view.y === now.getFullYear() && view.m === now.getMonth();
+      $('eDate').value = isCurrent ? todayStr() : monthKey() + '-01';
+      if ($('eDate').value > todayStr()) $('eDate').value = todayStr();
+    }
+    $('expenseDialog').showModal();
+  }
+  $('addExpenseBtn').addEventListener('click', function () { openExpense(null); });
+  $('expenseForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var item = $('eItem').value.trim(), amount = parseFloat($('eAmount').value), date = $('eDate').value, err = $('expenseError');
+    if (!item) { err.textContent = 'Enter the item or service.'; return; }
+    if (!(amount > 0)) { err.textContent = 'Enter an amount greater than 0.'; return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { err.textContent = 'Choose a date.'; return; }
+    if (date > todayStr()) { err.textContent = 'The date cannot be in the future.'; return; }
+    amount = Math.round(amount * 100) / 100;
+    var rec = { item: item, amount: amount, mode: $('eMode').value, userId: $('eUser').value, date: date };
+    if (editingExpense) {
+      for (var k in rec) editingExpense[k] = rec[k];
+    } else {
+      rec.id = uid();
+      data.expenses.push(rec);
+    }
+    save(); $('expenseDialog').close();
+    view.y = +date.slice(0, 4); view.m = +date.slice(5, 7) - 1; // show the month the expense belongs to
+    render();
+  });
+
+  // ---------- Voice ----------
+  var toastTimer = null;
+  function toast(text, actions, ms) {
+    clearTimeout(toastTimer);
+    $('toastText').textContent = text;
+    var box = $('toastActions');
+    box.textContent = '';
+    (actions || []).forEach(function (a) {
+      var b = el('button', '', a.label); b.type = 'button';
+      b.style.marginLeft = '12px';
+      b.addEventListener('click', function () { hideToast(); a.run(); });
+      box.appendChild(b);
+    });
+    $('toast').hidden = false;
+    if (ms) toastTimer = setTimeout(hideToast, ms);
+  }
+  function hideToast() { clearTimeout(toastTimer); $('toast').hidden = true; }
+
+  function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  var MODES = [
+    [/credit\s*card/, 'Credit Card'],
+    [/debit\s*card/, 'Debit Card'],
+    [/net\s*banking|bank\s*transfer|online/, 'Net Banking'],
+    [/upi|g\s*pay|google\s*pay|phone\s*pe|paytm|bhim/, 'UPI'],
+    [/cash/, 'Cash'],
+    [/card/, 'Debit Card']
+  ];
+  var FILLER = /^(spent|spend|spends|paid|pay|pays|bought|buy|purchased|add|added|expense|for|on|of|the|a|an|by|via|using|through|with|in|to|from|worth|was|is|has|have|had|and|i|me|my|myself|today|rupees|rupee|rs|inr)$/;
+
+  // Turns a spoken sentence into the fields of an expense.
+  function parseSpeech(text) {
+    var t = ' ' + text.toLowerCase().replace(/(\d),(?=\d)/g, '$1').replace(/[₹.,!?](?!\d)/g, ' ').replace(/₹/g, ' ') + ' ';
+    var out = { item: '', amount: 0, mode: 'Cash', userId: '', date: todayStr() };
+
+    // Date
+    var back = /day before yesterday/.test(t) ? 2 : /yesterday/.test(t) ? 1 : 0;
+    t = t.replace(/day before yesterday|yesterday/g, ' ');
+    if (back) {
+      var d = new Date(); d.setDate(d.getDate() - back);
+      out.date = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    }
+
+    // Mode of payment
+    for (var i = 0; i < MODES.length; i++) {
+      if (MODES[i][0].test(t)) { out.mode = MODES[i][1]; t = t.replace(MODES[i][0], ' '); break; }
+    }
+
+    // User: by name first, then by relation ("my brother"), then "I / me"
+    var found = null;
+    data.users.slice().sort(function (a, b) { return b.name.length - a.name.length; }).some(function (u) {
+      var names = [u.name.toLowerCase(), u.name.toLowerCase().split(/\s+/)[0]];
+      return names.some(function (n) {
+        var re = new RegExp('(^|\\s)' + escRe(n) + "(?:'s)?(?=\\s|$)");
+        if (n && re.test(t)) { found = u; t = t.replace(re, ' '); return true; }
+        return false;
+      });
+    });
+    if (!found) {
+      data.users.some(function (u) {
+        var rel = u.relation.toLowerCase();
+        if (rel === 'self' || rel === 'other') return false;
+        var same = data.users.filter(function (x) { return x.relation === u.relation; });
+        var re = new RegExp('\\b' + rel + '\\b');
+        if (same.length === 1 && re.test(t)) { found = u; t = t.replace(re, ' '); return true; }
+        return false;
+      });
+    }
+    if (!found && /\b(i|me|my|myself)\b/.test(t)) {
+      var selves = data.users.filter(function (u) { return u.relation === 'Self'; });
+      if (selves.length === 1) found = selves[0];
+    }
+    if (!found && $('filterUser').value) found = userById($('filterUser').value);
+    if (!found && data.users.length === 1) found = data.users[0];
+    if (found) out.userId = found.id;
+
+    // Amount
+    var m = /(\d+(?:\.\d+)?)(?:\s*(k|thousand|hundred|lakhs?|lacs?))?(?![\w.])/.exec(t);
+    if (m) {
+      var mult = !m[2] ? 1 : m[2] === 'hundred' ? 100 : /^l/.test(m[2]) ? 100000 : 1000;
+      out.amount = Math.round(parseFloat(m[1]) * mult * 100) / 100;
+      t = t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length);
+    }
+
+    // Item: whatever is left, minus filler words at either end
+    var words = t.split(/\s+/).filter(Boolean);
+    while (words.length && FILLER.test(words[0])) words.shift();
+    while (words.length && FILLER.test(words[words.length - 1])) words.pop();
+    out.item = words.join(' ').slice(0, 60);
+    if (out.item) out.item = out.item.charAt(0).toUpperCase() + out.item.slice(1);
+    return out;
+  }
+
+  function handleSpeech(text) {
+    if (!data.users.length) { hideToast(); openExpense(null); return; }
+    var p = parseSpeech(text);
+    if (p.item && p.amount > 0 && p.userId) {
+      var rec = { id: uid(), item: p.item, amount: p.amount, mode: p.mode, userId: p.userId, date: p.date };
+      data.expenses.push(rec);
+      save();
+      view.y = +p.date.slice(0, 4); view.m = +p.date.slice(5, 7) - 1;
+      render();
+      toast('Added: ' + rec.item + ' · ' + fmt(rec.amount) + ' · ' + userById(rec.userId).name + ' · ' + rec.mode, [
+        { label: 'Edit', run: function () { openExpense(rec); } },
+        { label: 'Undo', run: function () {
+            data.expenses = data.expenses.filter(function (x) { return x.id !== rec.id; });
+            save(); render();
+        } }
+      ], 8000);
+      return;
+    }
+    // Something is missing: open the form with what was understood
+    hideToast();
+    openExpense(null, p.userId);
+    $('eItem').value = p.item;
+    if (p.amount > 0) $('eAmount').value = p.amount;
+    $('eMode').value = p.mode;
+    $('eDate').value = p.date;
+    var missing = [];
+    if (!p.item) missing.push('the item');
+    if (!(p.amount > 0)) missing.push('the amount');
+    if (!p.userId) missing.push('the user');
+    $('expenseError').textContent = 'Heard "' + text + '". Please check ' + missing.join(' and ') + '.';
+  }
+
+  var recog = null;
+  $('voiceBtn').addEventListener('click', function () {
+    if (recog) { recog.stop(); return; }
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { toast('Voice input is not supported in this browser. Try Chrome or Edge.', null, 5000); return; }
+    var btn = this, heard = '';
+    recog = new SR();
+    recog.lang = 'en-IN';
+    recog.interimResults = true;
+    recog.maxAlternatives = 1;
+    recog.onstart = function () {
+      btn.classList.add('listening');
+      btn.textContent = 'Listening… tap to stop';
+      toast('Say: "Asha spent 500 on groceries by UPI"');
+    };
+    recog.onresult = function (ev) {
+      heard = '';
+      for (var i = 0; i < ev.results.length; i++) heard += ev.results[i][0].transcript;
+      toast('"' + heard.trim() + '"');
+    };
+    recog.onerror = function (ev) {
+      heard = '';
+      var msg = ev.error === 'not-allowed' || ev.error === 'service-not-allowed' ? 'Microphone access is blocked. Allow it in the browser to use voice.'
+        : ev.error === 'no-speech' ? 'Did not hear anything. Try again.'
+        : ev.error === 'network' ? 'Voice needs an internet connection.'
+        : 'Voice input failed. Try again.';
+      toast(msg, null, 5000);
+    };
+    recog.onend = function () {
+      recog = null;
+      btn.classList.remove('listening');
+      btn.textContent = '🎤 Speak expense';
+      if (heard.trim()) handleSpeech(heard.trim());
+      else if ($('toastText').textContent.indexOf('Say:') === 0) hideToast();
+    };
+    try { recog.start(); } catch (e) { recog = null; toast('Voice input failed. Try again.', null, 5000); }
+  });
+
+  // Budget
+  $('editBudgetBtn').addEventListener('click', function () {
+    $('budgetError').textContent = '';
+    $('bAmount').value = data.budget || '';
+    $('budgetDialog').showModal();
+  });
+  $('budgetForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var v = parseFloat($('bAmount').value);
+    if (!(v >= 0)) { $('budgetError').textContent = 'Enter a valid amount.'; return; }
+    data.budget = Math.round(v * 100) / 100;
+    save(); $('budgetDialog').close(); render();
+  });
+
+  // Confirm
+  var onConfirm = null;
+  function confirmDelete(text, fn) {
+    $('confirmText').textContent = text;
+    onConfirm = fn;
+    $('confirmDialog').showModal();
+  }
+  $('confirmYes').addEventListener('click', function () {
+    $('confirmDialog').close();
+    if (onConfirm) onConfirm();
+    onConfirm = null;
+  });
+
+  // ---------- Start ----------
+  if (data.account && isLoggedIn()) showApp(); else showLogin();
+})();
+</script>
+</body>
+</html>
