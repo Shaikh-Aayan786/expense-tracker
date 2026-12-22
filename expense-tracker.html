@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Nothing may be loaded from or sent to the internet by this page -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Expense Tracker</title>
 <style>
@@ -199,28 +202,57 @@
     main { padding: 16px; }
     header.top { padding: 12px 16px; }
   }
+
+  /* Comfortable reading and tapping */
+  body { font-size: 18px; line-height: 1.5; }
+  label { font-size: 16px; }
+  input[type=text], input[type=email], input[type=password], input[type=tel], input[type=number], input[type=date], select { min-height: 50px; font-size: 18px; }
+  .btn { min-height: 48px; font-size: 17px; }
+  .btn.small { min-height: 44px; font-size: 16px; padding: 8px 16px; }
+  .btn.link { min-height: 44px; }
+  .check { font-size: 17px; min-height: 44px; }
+  .check input { width: 22px; height: 22px; }
+  .month button { width: 46px; height: 46px; font-size: 24px; }
+  .tile .k { font-size: 16px; }
+  .tile .v { font-size: 34px; }
+  .tile .hint, .user .meta, .user .detail, .note, .pill, .who { font-size: 15px; }
+  .error { font-size: 16px; }
+  th { font-size: 14px; }
+  .toast, .toast button { font-size: 17px; }
+  .toast button { min-height: 44px; }
+  dialog { width: min(480px, calc(100vw - 32px)); }
+  .safety { margin-top: 30px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .safety p { width: 100%; color: var(--muted); font-size: 15px; }
+  #helpDialog li { margin: 0 0 10px 20px; }
+  @media (max-width: 720px) {
+    .table-wrap thead { display: none; }
+    .table-wrap table, .table-wrap tbody, .table-wrap tr, .table-wrap td { display: block; }
+    .table-wrap tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .table-wrap td, .table-wrap td.amt, .table-wrap td.act { border: 0; padding: 4px 14px; text-align: left; white-space: normal; }
+    .table-wrap td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); font-weight: 600; }
+  }
 </style>
 </head>
 <body>
 
 <!-- ============ Login page ============ -->
 <section id="loginView" hidden>
-  <form class="login-card" id="loginForm" autocomplete="off" novalidate>
+  <form class="login-card" id="loginForm" novalidate>
     <h1>Expense Tracker</h1>
     <p class="sub" id="loginSub">Sign in to continue</p>
     <div class="field">
       <label for="lUser">Username</label>
-      <input type="text" id="lUser" maxlength="30" required>
+      <input type="text" id="lUser" maxlength="30" autocomplete="username" required>
     </div>
     <div class="field">
       <label for="lPass">Password</label>
-      <input type="password" id="lPass" maxlength="60" required>
+      <input type="password" id="lPass" maxlength="60" autocomplete="current-password" required>
     </div>
     <div class="field" id="lConfirmField" hidden>
       <label for="lConfirm">Confirm password</label>
-      <input type="password" id="lConfirm" maxlength="60">
+      <input type="password" id="lConfirm" maxlength="60" autocomplete="new-password">
     </div>
-    <label class="check"><input type="checkbox" id="lRemember"> Remember me</label>
+    <label class="check"><input type="checkbox" id="lShow"> Show password</label>
     <div class="error" id="loginError" role="alert"></div>
     <button class="btn primary" type="submit" id="loginBtn">Log in</button>
     <p class="note" id="loginNote"></p>
@@ -237,6 +269,7 @@
       <button type="button" id="nextMonth" aria-label="Next month">&#8250;</button>
     </div>
     <span class="who" id="whoLabel"></span>
+    <button class="btn small" type="button" id="helpBtn">Help</button>
     <button class="btn small" type="button" id="logoutBtn">Log out</button>
   </header>
 
@@ -248,12 +281,12 @@
         <div class="hint" id="budgetHint"></div>
       </div>
       <div class="tile">
-        <div class="k">Total Spending</div>
+        <div class="k">Total Spent</div>
         <div class="v" id="totalValue"></div>
-        <div class="hint">All users, this month</div>
+        <div class="hint">Whole family, this month</div>
       </div>
       <div class="tile" id="remainTile">
-        <div class="k">Money Remaining</div>
+        <div class="k">Money Left</div>
         <div class="v" id="remainValue"></div>
         <div class="hint">Monthly Budget &minus; Total Spending</div>
       </div>
@@ -261,8 +294,8 @@
     <div class="bar" id="bar"><i id="barFill"></i></div>
 
     <div class="section-head">
-      <h2>Users</h2>
-      <button class="btn" type="button" id="addUserBtn">+ Add user</button>
+      <h2>Family</h2>
+      <button class="btn" type="button" id="addUserBtn">+ Add family member</button>
       <button class="btn" type="button" id="voiceBtn" title='Say something like "Asha spent 500 on groceries by UPI"'>&#127908; Speak expense</button>
       <button class="btn primary" type="button" id="addExpenseBtn">+ Add expense</button>
     </div>
@@ -270,9 +303,17 @@
 
     <div class="section-head">
       <h2>Expenses</h2>
-      <select id="filterUser" aria-label="Filter by user"></select>
+      <select id="filterUser" aria-label="Show expenses of"></select>
     </div>
     <div id="expenseList"></div>
+
+    <div class="safety">
+      <h2>Keep your records safe</h2>
+      <p id="backupHint"></p>
+      <button class="btn" type="button" id="backupBtn">Save a backup</button>
+      <button class="btn" type="button" id="restoreBtn">Restore a backup</button>
+      <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+    </div>
   </main>
 </section>
 
@@ -298,8 +339,8 @@
       </select>
     </div>
     <div class="field">
-      <label for="uMobile">Mobile Number</label>
-      <input type="tel" id="uMobile" inputmode="numeric" maxlength="10" placeholder="10-digit number" required>
+      <label for="uMobile">Mobile number (optional)</label>
+      <input type="tel" id="uMobile" inputmode="numeric" maxlength="10" placeholder="10-digit number">
     </div>
     <div class="error" id="userError" role="alert"></div>
     <div class="dialog-actions">
@@ -314,7 +355,7 @@
   <form id="expenseForm" novalidate>
     <h3 id="expenseDialogTitle">Add expense</h3>
     <div class="field">
-      <label for="eItem">Item / Service</label>
+      <label for="eItem">What was it for?</label>
       <input type="text" id="eItem" maxlength="60" required>
     </div>
     <div class="field">
@@ -322,14 +363,14 @@
       <input type="number" id="eAmount" min="0.01" step="0.01" inputmode="decimal" required>
     </div>
     <div class="field">
-      <label for="eMode">Mode of payment</label>
+      <label for="eMode">How did you pay?</label>
       <select id="eMode">
         <option>Cash</option><option>UPI</option><option>Debit Card</option>
         <option>Credit Card</option><option>Net Banking</option>
       </select>
     </div>
     <div class="field">
-      <label for="eUser">User</label>
+      <label for="eUser">Who spent it?</label>
       <select id="eUser"></select>
     </div>
     <div class="field">
@@ -360,6 +401,19 @@
   </form>
 </dialog>
 
+<!-- ============ Help ============ -->
+<dialog id="helpDialog">
+  <h3>How to use this app</h3>
+  <ol>
+    <li>Press <b>Add family member</b> once for each person.</li>
+    <li>Press <b>Add expense</b> after you spend money. Or press <b>Speak expense</b> and say, for example, "Asha spent 500 on groceries by UPI".</li>
+    <li>Press <b>Set budget</b> to choose how much to spend in a month.</li>
+    <li>Made a mistake? Press <b>Change</b> or <b>Delete</b> next to it.</li>
+    <li>Use the arrows at the top to see other months.</li>
+  </ol>
+  <div class="dialog-actions"><button class="btn primary" type="button" data-close>OK, got it</button></div>
+</dialog>
+
 <!-- ============ Confirm delete ============ -->
 <dialog id="confirmDialog">
   <h3>Please confirm</h3>
@@ -381,13 +435,18 @@
   // ---------- Data ----------
   var data = load();
   function load() {
+    var raw = localStorage.getItem(STORE_KEY);
     try {
-      var d = JSON.parse(localStorage.getItem(STORE_KEY));
+      var d = JSON.parse(raw);
       if (d && Array.isArray(d.users) && Array.isArray(d.expenses)) return d;
     } catch (e) {}
+    if (raw) localStorage.setItem(STORE_KEY + '.damaged', raw); // never overwrite records we cannot read
     return { account: null, budget: 0, users: [], expenses: [] };
   }
-  function save() { localStorage.setItem(STORE_KEY, JSON.stringify(data)); }
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); }
+    catch (e) { alert('Could not save. The storage of this browser may be full.'); }
+  }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
   var moneyWhole = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
@@ -425,14 +484,38 @@
   }
   function pad16(b) { return (b < 16 ? '0' : '') + b.toString(16); }
 
+  var LOCK_KEY = 'et.lock';
+  function randomSalt() {
+    return Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(16)), pad16).join('');
+  }
+  // PBKDF2 is deliberately slow, which makes guessing a stolen password hash expensive.
+  function strongHash(salt, password) {
+    var enc = new TextEncoder();
+    return crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']).then(function (key) {
+      return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: 310000 }, key, 256);
+    }).then(function (buf) { return Array.prototype.map.call(new Uint8Array(buf), pad16).join(''); });
+  }
+  function canHash() { return !!(window.crypto && crypto.subtle && window.TextEncoder); }
+  function lockState() {
+    try { return JSON.parse(localStorage.getItem(LOCK_KEY)) || { fails: 0, until: 0 }; }
+    catch (e) { return { fails: 0, until: 0 }; }
+  }
+  function recordFailure() {
+    var l = lockState();
+    l.fails++;
+    if (l.fails >= 5) l.until = Date.now() + Math.min(15, Math.pow(2, l.fails - 5)) * 60000;
+    localStorage.setItem(LOCK_KEY, JSON.stringify(l));
+  }
+
   function isLoggedIn() {
-    return sessionStorage.getItem(SESSION_KEY) === '1' || localStorage.getItem(SESSION_KEY) === '1';
+    return localStorage.getItem(SESSION_KEY) === '1';
   }
   function showLogin() {
     var first = !data.account;
     $('appView').hidden = true;
     $('loginView').hidden = false;
     $('loginForm').reset();
+    revealPasswords(false);
     $('loginError').textContent = '';
     $('lConfirmField').hidden = !first;
     $('loginSub').textContent = first ? 'Create your login to get started' : 'Sign in to continue';
@@ -440,6 +523,10 @@
     $('loginNote').textContent = first ? 'Your login and all expense data are saved only in this browser on this device.' : '';
     $('lUser').focus();
   }
+  function revealPasswords(show) {
+    $('lPass').type = $('lConfirm').type = show ? 'text' : 'password';
+  }
+  $('lShow').addEventListener('change', function () { revealPasswords(this.checked); });
   $('loginForm').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var user = $('lUser').value.trim(), pass = $('lPass').value;
@@ -447,35 +534,119 @@
     err.textContent = '';
     if (!user || !pass) { err.textContent = 'Enter your username and password.'; return; }
 
+    if (!canHash()) { err.textContent = 'This browser is too old to protect your password. Please use an up to date Chrome or Edge.'; return; }
+    var btn = $('loginBtn');
+
     if (!data.account) {
-      if (pass.length < 6) { err.textContent = 'Password must be at least 6 characters.'; return; }
+      if (pass.length < 8) { err.textContent = 'Password must be at least 8 characters.'; return; }
       if (pass !== $('lConfirm').value) { err.textContent = 'Passwords do not match.'; return; }
-      var salt = uid();
-      hash(salt, pass).then(function (h) {
-        data.account = { username: user, salt: salt, hash: h };
+      var salt = randomSalt();
+      btn.disabled = true;
+      strongHash(salt, pass).then(function (h) {
+        data.account = { username: user, salt: salt, hash: h, kdf: 'pbkdf2' };
         save();
+        btn.disabled = false;
         startSession();
       });
     } else {
-      hash(data.account.salt, pass).then(function (h) {
-        if (user.toLowerCase() !== data.account.username.toLowerCase() || h !== data.account.hash) {
+      var wait = Math.ceil((lockState().until - Date.now()) / 1000);
+      if (wait > 0) { err.textContent = 'Too many wrong tries. Please wait ' + wait + ' seconds.'; return; }
+      var account = data.account;
+      btn.disabled = true;
+      (account.kdf ? strongHash : hash)(account.salt, pass).then(function (h) {
+        btn.disabled = false;
+        if (user.toLowerCase() !== account.username.toLowerCase() || h !== account.hash) {
+          recordFailure();
           err.textContent = 'Incorrect username or password.';
           return;
         }
-        startSession();
+        if (account.kdf) { startSession(); return; }
+        var fresh = randomSalt(); // upgrade accounts made with the older, weaker method
+        strongHash(fresh, pass).then(function (better) {
+          account.salt = fresh; account.hash = better; account.kdf = 'pbkdf2';
+          save();
+          startSession();
+        });
       });
     }
   });
   function startSession() {
-    sessionStorage.setItem(SESSION_KEY, '1');
-    if ($('lRemember').checked) localStorage.setItem(SESSION_KEY, '1');
-    else localStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(LOCK_KEY);
+    localStorage.setItem(SESSION_KEY, '1'); // stays signed in until Log out
     showApp();
   }
   $('logoutBtn').addEventListener('click', function () {
-    sessionStorage.removeItem(SESSION_KEY);
-    localStorage.removeItem(SESSION_KEY);
-    showLogin();
+    confirmDelete('Log out? You will need your password to get back in.', function () {
+      localStorage.removeItem(SESSION_KEY);
+      showLogin();
+    }, 'Log out');
+  });
+
+  // ---------- Backup ----------
+  var BACKUP_KEY = 'et.lastBackup';
+  var RELATIONS = ['Self', 'Spouse', 'Father', 'Mother', 'Son', 'Daughter', 'Brother', 'Sister', 'Friend', 'Other'];
+  var PAY_MODES = ['Cash', 'UPI', 'Debit Card', 'Credit Card', 'Net Banking'];
+  function backupHint() {
+    var last = localStorage.getItem(BACKUP_KEY);
+    $('backupHint').textContent = last
+      ? 'Last backup: ' + fmtDate(last) + '. Save a new one now and then.'
+      : 'No backup yet. If this browser is cleared, your records are lost. Save a backup now and then.';
+  }
+  $('backupBtn').addEventListener('click', function () {
+    var copy = { app: 'expense-tracker', budget: data.budget, users: data.users, expenses: data.expenses }; // never the password
+    var url = URL.createObjectURL(new Blob([JSON.stringify(copy)], { type: 'application/json' }));
+    var a = el('a');
+    a.href = url;
+    a.download = 'expense-backup-' + todayStr() + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    localStorage.setItem(BACKUP_KEY, todayStr());
+    backupHint();
+    toast('Backup saved in your Downloads folder.', null, 6000);
+  });
+  // A backup file is checked field by field; anything unexpected rejects the whole file.
+  function readBackup(text) {
+    var b = JSON.parse(text);
+    function need(ok) { if (!ok) throw new Error('bad backup'); }
+    function str(v, max) { return typeof v === 'string' && v.length > 0 && v.length <= max; }
+    need(b && b.app === 'expense-tracker' && Array.isArray(b.users) && Array.isArray(b.expenses));
+    need(typeof b.budget === 'number' && b.budget >= 0);
+    var ids = Object.create(null);
+    var users = b.users.map(function (u) {
+      need(u && str(u.id, 40) && str(u.name, 40) && RELATIONS.indexOf(u.relation) >= 0 && /^(\d{10})?$/.test(u.mobile));
+      ids[u.id] = true;
+      return { id: u.id, name: u.name, relation: u.relation, mobile: u.mobile };
+    });
+    var expenses = b.expenses.map(function (e) {
+      need(e && str(e.id, 40) && str(e.item, 60) && typeof e.amount === 'number' && e.amount > 0 && e.amount <= 100000000);
+      need(PAY_MODES.indexOf(e.mode) >= 0 && ids[e.userId] && /^\d{4}-\d{2}-\d{2}$/.test(e.date));
+      return { id: e.id, item: e.item, amount: e.amount, mode: e.mode, userId: e.userId, date: e.date };
+    });
+    return { budget: b.budget, users: users, expenses: expenses };
+  }
+  $('restoreBtn').addEventListener('click', function () { $('restoreFile').click(); });
+  $('restoreFile').addEventListener('change', function () {
+    var file = this.files[0];
+    this.value = '';
+    if (!file) return;
+    var bad = function () { toast('That file is not a good backup. Nothing was changed.', null, 6000); };
+    if (file.size > 4000000) { bad(); return; }
+    file.text().then(function (text) {
+      var b = readBackup(text);
+      confirmDelete('Replace what is here now (' + data.expenses.length + ' expenses) with the backup (' + b.expenses.length + ' expenses)?', function () {
+        data.budget = b.budget; data.users = b.users; data.expenses = b.expenses;
+        save(); render();
+        toast('Backup restored.', null, 5000);
+      }, 'Yes, replace');
+    }).catch(bad);
+  });
+
+  // Keep two open tabs from overwriting each other
+  window.addEventListener('storage', function (ev) {
+    if (ev.key !== null && ev.key !== STORE_KEY && ev.key !== SESSION_KEY) return;
+    Array.prototype.forEach.call(document.querySelectorAll('dialog[open]'), function (d) { d.close(); });
+    data = load();
+    if (data.account && isLoggedIn()) showApp(); else showLogin();
   });
 
   // ---------- Main page ----------
@@ -524,11 +695,13 @@
     $('bar').hidden = !budget;
     $('barFill').style.width = Math.min(100, ratio * 100) + '%';
 
+    backupHint();
+
     // Users
     var list = $('userList');
     list.textContent = '';
     if (!data.users.length) {
-      list.appendChild(el('div', 'empty', 'No users yet. Add the people whose spending you want to track.'));
+      list.appendChild(el('div', 'empty', 'Start here: press "+ Add family member".'));
     }
     data.users.forEach(function (u) {
       var mine = monthExp.filter(function (e) { return e.userId === u.id; });
@@ -540,7 +713,7 @@
       id.appendChild(el('div', 'avatar', u.name.charAt(0).toUpperCase()));
       var who = el('div');
       who.appendChild(el('div', 'name', u.name));
-      who.appendChild(el('div', 'meta', u.relation + ' · ' + u.mobile));
+      who.appendChild(el('div', 'meta', u.relation + (u.mobile ? ' · ' + u.mobile : '')));
       id.appendChild(who);
       card.appendChild(id);
 
@@ -557,7 +730,7 @@
       var act = el('div', 'actions');
       var b1 = el('button', 'btn small primary', '+ Expense'); b1.type = 'button';
       b1.addEventListener('click', function () { openExpense(null, u.id); });
-      var b2 = el('button', 'btn small', 'Edit'); b2.type = 'button';
+      var b2 = el('button', 'btn small', 'Change'); b2.type = 'button';
       b2.addEventListener('click', function () { openUser(u); });
       var b3 = el('button', 'btn small danger', 'Delete'); b3.type = 'button';
       b3.addEventListener('click', function () {
@@ -577,7 +750,7 @@
     var filter = $('filterUser');
     var chosen = filter.value;
     filter.textContent = '';
-    filter.appendChild(new Option('All users', ''));
+    filter.appendChild(new Option('Everyone', ''));
     data.users.forEach(function (u) { filter.appendChild(new Option(u.name, u.id)); });
     filter.value = userById(chosen) ? chosen : '';
 
@@ -593,7 +766,7 @@
     var tw = el('div', 'table-wrap');
     var table = el('table');
     var head = el('tr');
-    ['Date', 'Item / Service', 'User', 'Mode of payment'].forEach(function (h) { head.appendChild(el('th', '', h)); });
+    ['Date', 'For', 'Who', 'Paid by'].forEach(function (h) { head.appendChild(el('th', '', h)); });
     head.appendChild(el('th', 'amt', 'Amount'));
     head.appendChild(el('th', '', ''));
     var thead = el('thead'); thead.appendChild(head); table.appendChild(thead);
@@ -607,7 +780,7 @@
       var m = el('td'); m.appendChild(el('span', 'pill', e.mode)); tr.appendChild(m);
       tr.appendChild(el('td', 'amt', fmt(e.amount)));
       var a = el('td', 'act');
-      var ed = el('button', 'btn small', 'Edit'); ed.type = 'button';
+      var ed = el('button', 'btn small', 'Change'); ed.type = 'button';
       ed.addEventListener('click', function () { openExpense(e); });
       var del = el('button', 'btn small danger', 'Delete'); del.type = 'button';
       del.style.marginLeft = '6px';
@@ -615,10 +788,12 @@
         confirmDelete('Delete "' + e.item + '" (' + fmt(e.amount) + ')?', function () {
           data.expenses = data.expenses.filter(function (x) { return x.id !== e.id; });
           save(); render();
+          toast('Deleted: ' + e.item, [{ label: 'Undo', run: function () { data.expenses.push(e); save(); render(); } }], 10000);
         });
       });
       a.appendChild(ed); a.appendChild(del);
       tr.appendChild(a);
+      ['Date', 'For', 'Who', 'Paid by', 'Amount'].forEach(function (label, i) { tr.children[i].setAttribute('data-label', label); });
       tbody.appendChild(tr);
     });
     table.appendChild(tbody);
@@ -638,7 +813,7 @@
     editingUser = u || null;
     $('userForm').reset();
     $('userError').textContent = '';
-    $('userDialogTitle').textContent = u ? 'Edit user' : 'Add user';
+    $('userDialogTitle').textContent = u ? 'Change family member' : 'Add family member';
     if (u) { $('uName').value = u.name; $('uRelation').value = u.relation; $('uMobile').value = u.mobile; }
     $('userDialog').showModal();
   }
@@ -648,8 +823,8 @@
     ev.preventDefault();
     var name = $('uName').value.trim(), mobile = $('uMobile').value.trim(), err = $('userError');
     if (!name) { err.textContent = 'Enter a name.'; return; }
-    if (!/^\d{10}$/.test(mobile)) { err.textContent = 'Enter a valid 10-digit mobile number.'; return; }
-    var clash = data.users.some(function (x) { return x.mobile === mobile && (!editingUser || x.id !== editingUser.id); });
+    if (mobile && !/^\d{10}$/.test(mobile)) { err.textContent = 'Enter a valid 10-digit mobile number.'; return; }
+    var clash = mobile && data.users.some(function (x) { return x.mobile === mobile && (!editingUser || x.id !== editingUser.id); });
     if (clash) { err.textContent = 'Another user already has this mobile number.'; return; }
     if (editingUser) {
       editingUser.name = name; editingUser.relation = $('uRelation').value; editingUser.mobile = mobile;
@@ -662,7 +837,7 @@
   // Add / edit expense
   var editingExpense = null;
   function openExpense(e, presetUserId) {
-    if (!data.users.length) { openUser(null); $('userError').textContent = 'Add a user first, then record their expense.'; return; }
+    if (!data.users.length) { openUser(null); $('userError').textContent = 'Add a family member first, then record the expense.'; return; }
     editingExpense = e || null;
     $('expenseForm').reset();
     $('expenseError').textContent = '';
@@ -688,7 +863,7 @@
     ev.preventDefault();
     var item = $('eItem').value.trim(), amount = parseFloat($('eAmount').value), date = $('eDate').value, err = $('expenseError');
     if (!item) { err.textContent = 'Enter the item or service.'; return; }
-    if (!(amount > 0)) { err.textContent = 'Enter an amount greater than 0.'; return; }
+    if (!(amount > 0 && amount <= 100000000)) { err.textContent = 'Enter an amount between 1 and 10 crore.'; return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { err.textContent = 'Choose a date.'; return; }
     if (date > todayStr()) { err.textContent = 'The date cannot be in the future.'; return; }
     amount = Math.round(amount * 100) / 100;
@@ -824,7 +999,7 @@
     var missing = [];
     if (!p.item) missing.push('the item');
     if (!(p.amount > 0)) missing.push('the amount');
-    if (!p.userId) missing.push('the user');
+    if (!p.userId) missing.push('who spent it');
     $('expenseError').textContent = 'Heard "' + text + '". Please check ' + missing.join(' and ') + '.';
   }
 
@@ -880,10 +1055,13 @@
     save(); $('budgetDialog').close(); render();
   });
 
+  $('helpBtn').addEventListener('click', function () { $('helpDialog').showModal(); });
+
   // Confirm
   var onConfirm = null;
-  function confirmDelete(text, fn) {
+  function confirmDelete(text, fn, yes) {
     $('confirmText').textContent = text;
+    $('confirmYes').textContent = yes || 'Yes, delete';
     onConfirm = fn;
     $('confirmDialog').showModal();
   }

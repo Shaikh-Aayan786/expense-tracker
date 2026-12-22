@@ -1,10 +1,10 @@
 // Settings that connect this app to its Firebase project.
 // Copy them from Firebase console > Project settings > Your apps > Web app.
 window.FIREBASE_CONFIG = {
-  apiKey: "PASTE_API_KEY",
-  authDomain: "PASTE_PROJECT_ID.firebaseapp.com",
-  projectId: "PASTE_PROJECT_ID",
-  storageBucket: "PASTE_PROJECT_ID.appspot.com",
-  messagingSenderId: "PASTE_SENDER_ID",
-  appId: "PASTE_APP_ID"
+  apiKey: "AIzaSyC_jc0Cx9nk0NlN-c8sxkL0q_HQnrcO8u8",
+  authDomain: "expense-trcker-715fd.firebaseapp.com",
+  projectId: "expense-trcker-715fd",
+  storageBucket: "expense-trcker-715fd.firebasestorage.app",
+  messagingSenderId: "161045632499",
+  appId: "1:161045632499:web:33f4987a9f42dfe5dcee86"
 };
