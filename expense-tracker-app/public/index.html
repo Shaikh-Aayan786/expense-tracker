@@ -526,6 +526,14 @@
   #askAnswer:not(:empty) { white-space: pre-line; padding: 14px; margin-bottom: 14px; border-radius: 18px; border: 1px solid var(--line); background: rgba(183,168,255,.14); }
   .alert .btn { margin-left: 10px; }
   .alert a.btn { display: inline-block; text-decoration: none; }
+
+  /* ---------- Health score ---------- */
+  .health { padding: 18px; margin: 14px 0; border-radius: 24px; border: 1px solid var(--line); background: linear-gradient(155deg, rgba(255,255,255,.1), rgba(255,255,255,.03)); }
+  .health h2 { margin-top: 0; }
+  .health .score { font-size: 30px; font-weight: 700; margin-bottom: 10px; }
+  .health .score.good { color: #5fe0a8; }
+  .health .score.mid { color: #ffd166; }
+  .health .score.low { color: #ff8fa3; }
 </style>
 </head>
 <body>
@@ -625,6 +633,8 @@
       <div class="legend" id="legend"></div>
     </div>
 
+    <div class="health" id="healthCard"></div>
+
     <div id="quickWrap" hidden>
       <div class="section-head"><h2>Add again with one tap</h2></div>
       <div class="quick" id="quickList"></div>
@@ -670,6 +680,11 @@
   </div>
 
   <div id="tabBudget" hidden>
+    <div class="section-head"><h2>Wallets</h2></div>
+    <p class="note">Set what is in each wallet now. Expenses you add afterwards are taken from it.</p>
+    <div id="walletList"></div>
+    <div class="section-head"><h2>Repeats every month</h2></div>
+    <div id="repeatList"></div>
     <div class="section-head"><h2>Spending by person</h2></div>
     <div id="personList"></div>
     <div class="section-head"><h2>Budget by type</h2></div>
@@ -755,6 +770,7 @@
       <label for="eDate">Date</label>
       <input type="date" id="eDate" required>
     </div>
+    <label class="check" id="eRepeatRow"><input type="checkbox" id="eRepeat"> Repeat every month (rent, subscription, bill)</label>
     <div class="error" id="expenseError" role="alert"></div>
     <div class="dialog-actions">
       <button class="btn" type="button" data-close>Cancel</button>
@@ -844,6 +860,15 @@
   </form>
 </dialog>
 
+<dialog id="walletDialog">
+  <form id="walletForm" novalidate>
+    <h3 id="walletTitle">Wallet</h3>
+    <div class="field"><label for="wAmount">Money in it now (&#8377;)</label><input type="number" id="wAmount" min="0" step="0.01" inputmode="decimal" required></div>
+    <div class="error" id="walletError" role="alert"></div>
+    <div class="dialog-actions"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="submit">Save</button></div>
+  </form>
+</dialog>
+
 <!-- ============ Monthly budget ============ -->
 <dialog id="budgetDialog">
   <form id="budgetForm" novalidate>
@@ -900,7 +925,7 @@
   var $ = function (id) { return document.getElementById(id); };
 
   // ---------- Data (shared between all members through Firebase) ----------
-  var data = { budget: 0, categories: {}, users: [], expenses: [], loans: [], shopping: [] };
+  var data = { budget: 0, categories: {}, users: [], expenses: [], loans: [], shopping: [], recurring: [], wallets: {}, walletsAt: {} };
   var cfg = window.FIREBASE_CONFIG || {};
   var configured = !!(window.firebase && cfg.apiKey && cfg.apiKey.indexOf('PASTE') !== 0);
   var auth = null, db = null, famRef = null, unsub = [];
@@ -931,7 +956,7 @@
   var familyId = null, members = [];
   // A login uses its own family unless it has joined another one with an invite code.
   function findFamily(user) {
-    var link = db.collection('links').doc(user.uid);
+    var link = db.collection('links').doc(user.uid), saved = 'et.family.' + user.uid;
     return link.get().then(function (s) {
       var id = s.exists && s.data().familyId;
       if (!id || id === user.uid) return user.uid;
@@ -939,6 +964,12 @@
         if (m.exists) return id;
         return link.delete().then(function () { return user.uid; });
       });
+    }).then(function (id) {
+      localStorage.setItem(saved, id);
+      return id;
+    }, function (e) {
+      if (e && e.code === 'permission-denied') throw e;
+      return localStorage.getItem(saved) || user.uid; // no internet: use what was true last time
     });
   }
   function startData(user, id) {
@@ -946,10 +977,11 @@
     familyId = id;
     famRef = db.collection('families').doc(id);
     if (id === user.uid) unsub.push(famRef.collection('members').onSnapshot(function (q) { members = docs(q); showMembers(); }, loadError));
-    unsub.push(famRef.onSnapshot(function (s) { var f = (s.exists && s.data()) || {}; data.budget = f.budget || 0; data.categories = f.categories || {}; render(); }, loadError));
+    unsub.push(famRef.onSnapshot(function (s) { var f = (s.exists && s.data()) || {}; data.budget = f.budget || 0; data.categories = f.categories || {}; data.wallets = f.wallets || {}; data.walletsAt = f.walletsAt || {}; render(); }, loadError));
     unsub.push(userCol().onSnapshot(function (q) { data.users = docs(q); render(); }, loadError));
     unsub.push(expCol().onSnapshot(function (q) { data.expenses = docs(q); render(); }, loadError));
     unsub.push(loanCol().onSnapshot(function (q) { data.loans = docs(q); render(); }, loadError));
+    unsub.push(famRef.collection('recurring').onSnapshot(function (q) { data.recurring = docs(q); addDueRepeats(); render(); }, function () {}));
     unsub.push(famRef.collection('shopping').onSnapshot(function (q) { data.shopping = docs(q); render(); }, function (e) {
       $('shopNote').textContent = e && e.code === 'permission-denied' ? 'The shopping list needs the new database rules to be published.' : 'Could not load the list.';
     }));
@@ -957,7 +989,7 @@
   function stopData() {
     unsub.forEach(function (fn) { fn(); });
     unsub = []; famRef = null; familyId = null; members = [];
-    data = { budget: 0, categories: {}, users: [], expenses: [], loans: [], shopping: [] };
+    data = { budget: 0, categories: {}, users: [], expenses: [], loans: [], shopping: [], recurring: [], wallets: {}, walletsAt: {} };
   }
   function deleteUser(id) {
     var refs = [userCol().doc(id)];
@@ -1132,6 +1164,9 @@
     renderLoans();
     renderShopping();
     renderPeople(monthExp, total);
+    renderWallets();
+    renderRepeats();
+    renderHealth();
 
     // Users
     var list = $('userList');
@@ -1274,6 +1309,7 @@
     if (!data.users.length) { openUser(null); $('userError').textContent = 'Add a family member first, then record the expense.'; return; }
     editingExpense = e || null;
     $('expenseForm').reset();
+    $('eRepeatRow').hidden = !!e;
     $('expenseError').textContent = '';
     $('expenseDialogTitle').textContent = e ? 'Edit expense' : 'Add expense';
     var sel = $('eUser');
@@ -1305,7 +1341,11 @@
     amount = Math.round(amount * 100) / 100;
     var rec = { item: item, amount: amount, category: $('eCat').value, mode: $('eMode').value, userId: $('eUser').value, date: date };
     if (editingExpense) expCol().doc(editingExpense.id).update(rec).catch(dbError);
-    else { rec.createdAt = Date.now(); expCol().add(rec).catch(dbError); }
+    else {
+      rec.createdAt = Date.now(); expCol().add(rec).catch(dbError);
+      if ($('eRepeat').checked) repeatCol().add({ item: item, amount: amount, category: rec.category, mode: rec.mode, userId: rec.userId,
+        day: +date.slice(8, 10), lastMonth: date.slice(0, 7), createdAt: Date.now() }).catch(dbError);
+    }
     $('expenseDialog').close();
     view.y = +date.slice(0, 4); view.m = +date.slice(5, 7) - 1; // show the month the expense belongs to
     render();
@@ -1858,11 +1898,14 @@
   });
 
   // ---------- Reminders and budget warnings ----------
+  window.addEventListener('online', function () { render(); });
+  window.addEventListener('offline', function () { render(); });
   function daysSince(date) { return Math.round((new Date(todayStr()) - new Date(date)) / 86400000); }
   function renderAlerts(monthExp) {
     var box = $('alerts');
     box.textContent = '';
     function add(text, bad) { var n = el('div', 'alert' + (bad ? ' bad' : ''), text); box.appendChild(n); return n; }
+    if (!navigator.onLine) add('You are offline. You can keep adding expenses; they are sent when the internet is back.');
     // Who has not written anything down for a while
     data.users.forEach(function (u) {
       var last = data.expenses.reduce(function (d, e) { return e.userId === u.id && e.date > d ? e.date : d; }, '');
@@ -1998,6 +2041,137 @@
       fill.style.width = (total ? p.spent / total * 100 : 0) + '%';
       bar.appendChild(fill); block.appendChild(bar); box.appendChild(block);
     });
+  }
+
+  // ---------- Wallets ----------
+  var WALLETS = [['cash', 'Cash', ['Cash']], ['bank', 'Bank', ['Debit Card', 'Net Banking']], ['upi', 'UPI / digital', ['UPI']], ['credit', 'Credit card', ['Credit Card']]];
+  var walletFor = null;
+  function renderWallets() {
+    var box = $('walletList'), month = todayStr().slice(0, 7);
+    box.textContent = '';
+    WALLETS.forEach(function (w) {
+      function mine(e) { return w[2].indexOf(e.mode) >= 0; }
+      var add = function (s, e) { return s + e.amount; };
+      var spent = data.expenses.filter(function (e) { return mine(e) && e.date.slice(0, 7) === month; }).reduce(add, 0);
+      var set = data.walletsAt[w[0]];
+      var left = set ? data.wallets[w[0]] - data.expenses.filter(function (e) { return mine(e) && e.createdAt > set; }).reduce(add, 0) : null;
+      var row = el('div', 'row' + (left !== null && left < 0 ? ' over' : '')), info = el('div', 'grow');
+      // A credit card is money owed, so it only shows what was spent on it
+      info.appendChild(el('div', 'name', w[1] + (left !== null && w[0] !== 'credit' ? ': ' + fmt(left) : '')));
+      info.appendChild(el('div', 'sub', 'Spent this month: ' + fmt(spent)));
+      row.appendChild(info);
+      if (w[0] !== 'credit') {
+        var b = el('button', 'btn small', set ? 'Update' : 'Set balance'); b.type = 'button';
+        b.addEventListener('click', function () {
+          walletFor = w[0]; $('walletForm').reset(); $('walletError').textContent = '';
+          $('walletTitle').textContent = w[1]; $('walletDialog').showModal();
+        });
+        row.appendChild(b);
+      }
+      box.appendChild(row);
+    });
+  }
+  $('walletForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var v = parseFloat($('wAmount').value);
+    if (!(v >= 0 && v <= 100000000)) { $('walletError').textContent = 'Enter a valid amount.'; return; }
+    var change = { wallets: {}, walletsAt: {} };
+    change.wallets[walletFor] = Math.round(v * 100) / 100;
+    change.walletsAt[walletFor] = Date.now();
+    famRef.set(change, { merge: true }).catch(dbError);
+    $('walletDialog').close();
+  });
+
+  // ---------- Expenses that repeat every month ----------
+  function repeatCol() { return famRef.collection('recurring'); }
+  function nextMonth(key) {
+    var y = +key.slice(0, 4), m = +key.slice(5, 7);
+    return m === 12 ? (y + 1) + '-01' : y + '-' + pad(m + 1);
+  }
+  function dayIn(key, day) { return key + '-' + pad(Math.min(day, new Date(+key.slice(0, 4), +key.slice(5, 7), 0).getDate())); }
+  var repeating = false; // saving an expense redraws at once, which would start this again
+  function addDueRepeats() {
+    if (repeating) return;
+    repeating = true;
+    var today = todayStr();
+    data.recurring.forEach(function (r) {
+      var key = nextMonth(r.lastMonth), done = null;
+      for (var n = 0; n < 12 && dayIn(key, r.day) <= today; n++, key = nextMonth(key)) {
+        // The same name on every phone, so two phones cannot add it twice
+        expCol().doc('r_' + r.id + '_' + key).set({ item: r.item, amount: r.amount, category: r.category, mode: r.mode, userId: r.userId,
+          date: dayIn(key, r.day), createdAt: Date.now() }).catch(dbError);
+        done = key;
+      }
+      if (done) { r.lastMonth = done; repeatCol().doc(r.id).update({ lastMonth: done }).catch(dbError); }
+    });
+    repeating = false;
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && famRef) addDueRepeats(); });
+  function renderRepeats() {
+    var box = $('repeatList');
+    box.textContent = '';
+    if (!data.recurring.length) { box.appendChild(el('div', 'empty', 'None yet. Tick "Repeat every month" when you add rent or a bill.')); return; }
+    data.recurring.forEach(function (r) {
+      var row = el('div', 'row'), info = el('div', 'grow');
+      info.appendChild(el('div', 'name', r.item + ': ' + fmt(r.amount)));
+      info.appendChild(el('div', 'sub', 'Added by itself on day ' + r.day + ' of each month, paid by ' + r.mode));
+      var stop = el('button', 'btn small danger', 'Stop'); stop.type = 'button';
+      stop.addEventListener('click', function () {
+        confirmDelete('Stop repeating "' + r.item + '"? Expenses already added stay.', function () { repeatCol().doc(r.id).delete().catch(dbError); }, 'Yes, stop');
+      });
+      row.appendChild(info); row.appendChild(stop); box.appendChild(row);
+    });
+  }
+
+  // ---------- Household money health score ----------
+  function clamp(v) { return Math.max(0, Math.min(1, v)); }
+  function healthScore() {
+    var day = +todayStr().slice(8, 10), key = todayStr().slice(0, 7);
+    var prev = new Date(now.getFullYear(), now.getMonth() - 1, 1), prevKey = prev.getFullYear() + '-' + pad(prev.getMonth() + 1);
+    function of(k) { return data.expenses.filter(function (e) { return e.date.slice(0, 7) === k; }); }
+    function sum(list) { return list.reduce(function (s, e) { return s + e.amount; }, 0); }
+    var rows = of(key), last = of(prevKey), total = sum(rows);
+    if (!data.budget || !rows.length) return null;
+    var days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    var used = total / data.budget, parts = [];
+    function part(name, points, share) { parts.push({ name: name, points: points, got: Math.round(points * clamp(share)) }); }
+    part('Staying in budget', 30, used > 1 ? 0.3 - (used - 1) : 1 - Math.max(0, used - day / days) * 2);
+    var saveFrom = last.length ? sum(last) : total;
+    part('Savings', 20, (data.budget - saveFrom) / data.budget / 0.2);
+    var before = sum(last.filter(function (e) { return +e.date.slice(8, 10) <= day; }));
+    var change = before ? (total - before) / before : null;
+    if (change !== null) part('Steady spending', 20, 1 - Math.max(0, change) * 2);
+    var late = myTasks.filter(function (t) { var d = dueThisTime(t); return !isDone(t) && d && d < todayStr(); }).length;
+    part('Bills paid on time', 15, 1 - late / 3);
+    var extra = sum(rows.filter(function (e) { return categoryOf(e) === 'Eating out' || categoryOf(e) === 'Shopping'; }));
+    part('Eating out and shopping', 15, 1 - (extra / total - 0.2) / 0.3);
+    var score = Math.round(sum(parts.map(function (p) { return { amount: p.got }; })) / sum(parts.map(function (p) { return { amount: p.points }; })) * 100);
+
+    var say = [];
+    if (change !== null) say.push('Spending is ' + (change >= 0 ? 'up ' : 'down ') + Math.abs(Math.round(change * 100)) + '% compared with the same days last month.');
+    var top = CATEGORIES.map(function (c) { return { c: c, v: sum(rows.filter(function (e) { return categoryOf(e) === c; })) }; })
+      .sort(function (x, y) { return y.v - x.v; })[0];
+    say.push(top.c + ' is the highest type of spending, at ' + fmt(top.v) + '.');
+    if (extra) say.push('Cutting eating out and shopping by a fifth would save about ' + fmt(Math.round(extra / 5)) + '.');
+    if (late) say.push(late + (late === 1 ? ' bill or task is late.' : ' bills or tasks are late.'));
+    return { score: score, parts: parts, report: say.join(' ') };
+  }
+  function renderHealth() {
+    var box = $('healthCard'), h = healthScore();
+    box.textContent = '';
+    box.appendChild(el('h2', '', 'Money health score'));
+    if (!h) { box.appendChild(el('p', 'note', 'Set a monthly budget and add an expense to see your score.')); return; }
+    var level = h.score >= 75 ? 'Healthy' : h.score >= 50 ? 'Fair' : 'Needs attention';
+    box.appendChild(el('div', 'score ' + (h.score >= 75 ? 'good' : h.score >= 50 ? 'mid' : 'low'), h.score + '/100 ' + level));
+    h.parts.forEach(function (p) {
+      var block = el('div', 'report');
+      block.appendChild(el('div', '', p.name + ': ' + p.got + ' of ' + p.points));
+      var bar = el('div', 'bar'), fill = el('i');
+      fill.style.width = (p.got / p.points * 100) + '%';
+      bar.appendChild(fill); block.appendChild(bar); box.appendChild(block);
+    });
+    box.appendChild(el('p', '', h.report));
+    box.appendChild(el('p', 'note', 'A budgeting guide made from your records. It is not a credit score or financial advice.'));
   }
 
   // ---------- Shared shopping list ----------

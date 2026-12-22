@@ -44,8 +44,10 @@ service cloud.firestore {
       allow read: if isFamily();
       allow delete: if isOwner();
       allow create, update: if isFamily()
-        && incoming().keys().hasOnly(['budget', 'categories'])
+        && incoming().keys().hasOnly(['budget', 'categories', 'wallets', 'walletsAt'])
         && (!('budget' in incoming()) || money(incoming().budget))
+        && (!('wallets' in incoming()) || (incoming().wallets is map && incoming().wallets.keys().hasOnly(['cash', 'bank', 'upi'])))
+        && (!('walletsAt' in incoming()) || (incoming().walletsAt is map && incoming().walletsAt.keys().hasOnly(['cash', 'bank', 'upi'])))
         && (!('categories' in incoming()) || (incoming().categories is map
           && incoming().categories.keys().hasOnly(['Grocery', 'Eating out', 'Rent', 'Light bill', 'Travel', 'Medical', 'Shopping', 'Miscellaneous'])));
 
@@ -68,6 +70,16 @@ service cloud.firestore {
           && incoming().relation in ['Self', 'Spouse', 'Father', 'Mother', 'Son', 'Daughter', 'Brother', 'Sister', 'Friend', 'Other']
           && incoming().mobile is string && incoming().mobile.matches('([0-9]{10})?')
           && incoming().createdAt is number;
+      }
+
+      match /recurring/{repeatId} {
+        allow read, delete: if isFamily();
+        allow create, update: if isFamily()
+          && incoming().keys().hasOnly(['item', 'amount', 'category', 'mode', 'userId', 'day', 'lastMonth', 'createdAt'])
+          && incoming().item is string && incoming().item.size() > 0 && incoming().item.size() <= 60
+          && money(incoming().amount) && incoming().amount > 0
+          && incoming().day is int && incoming().day >= 1 && incoming().day <= 31
+          && incoming().lastMonth is string && incoming().lastMonth.matches('[0-9]{4}-[0-9]{2}');
       }
 
       match /shopping/{itemId} {

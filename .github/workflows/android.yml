@@ -24,6 +24,14 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - name: Put the Firebase files inside the app so it opens without internet
+        run: |
+          mkdir -p public/vendor
+          for f in app auth firestore; do
+            curl -fsSL "https://www.gstatic.com/firebasejs/10.12.2/firebase-$f-compat.js" -o "public/vendor/firebase-$f-compat.js"
+          done
+          sed -i 's#https://www.gstatic.com/firebasejs/10.12.2/#vendor/#g' public/index.html
+          grep -c 'src="vendor/' public/index.html
       - run: npm install
       - run: npx cap add android
       - name: Let the app use the microphone
