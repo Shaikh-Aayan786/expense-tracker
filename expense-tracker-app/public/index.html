@@ -629,6 +629,7 @@
   .aurora, .empty, #fab, #remainTile::before, .liquid i, #splash .hint { animation: none !important; }
   #splash .hint { opacity: 1; }
   #loginView .rain { display: none; }
+  #toast { z-index: 45; } /* above the round + button, so its buttons can be pressed */
 </style>
 </head>
 <body>
@@ -1097,7 +1098,7 @@
     unsub.push(expCol().onSnapshot(function (q) { data.expenses = docs(q); render(); }, loadError));
     unsub.push(loanCol().onSnapshot(function (q) { data.loans = docs(q); render(); }, loadError));
     unsub.push(famRef.collection('recurring').onSnapshot(function (q) { data.recurring = docs(q); addDueRepeats(); render(); }, function () {}));
-    unsub.push(famRef.collection('shopping').onSnapshot(function (q) { data.shopping = docs(q); render(); }, function (e) {
+    unsub.push(famRef.collection('shopping').onSnapshot(function (q) { data.shopping = docs(q); render(); tellNewItems(user, id, q.metadata && q.metadata.fromCache); }, function (e) {
       $('shopNote').textContent = e && e.code === 'permission-denied' ? 'The shopping list needs the new database rules to be published.' : 'Could not load the list.';
     }));
   }
@@ -1258,6 +1259,9 @@
     $('budgetValue').textContent = budget ? fmt(budget) : 'Not set';
     $('editBudgetBtn').textContent = budget ? 'Change budget' : 'Set budget';
     $('budgetHint').textContent = budget ? 'Applies to every month' : 'Set a budget to track what is left';
+    $('editBudgetBtn').hidden = !ownsFamily();
+    $('budgetHint').hidden = ownsFamily();
+    if (!ownsFamily()) $('budgetHint').textContent = 'Only the family owner can change the budget';
     countTo('totalValue', total);
     if (budget) countTo('remainValue', remaining); else countTo('remainValue', null);
     var ratio = budget ? total / budget : 0;
@@ -1672,7 +1676,9 @@
 
   // Budget
   var budgetFor = null; // null means the whole month
+  function ownsFamily() { return !!(auth && auth.currentUser && familyId === auth.currentUser.uid); }
   function openBudget(category) {
+    if (!ownsFamily()) return;
     budgetFor = category;
     $('budgetDialogTitle').textContent = category ? category + ' budget' : 'Monthly Budget';
     $('budgetError').textContent = '';
@@ -1704,6 +1710,7 @@
       info.appendChild(el('div', 'sub', !limit ? 'Spent ' + fmt(spent) + ' · no limit set'
         : 'Spent ' + fmt(spent) + ' of ' + fmt(limit) + ' · ' + (state === 'over' ? fmt(spent - limit) + ' over' : fmt(limit - spent) + ' left')));
       var b = el('button', 'btn small', limit ? 'Change limit' : 'Set limit'); b.type = 'button';
+      b.hidden = !ownsFamily();
       b.addEventListener('click', function () { openBudget(c); });
       row.appendChild(info); row.appendChild(b);
       if (limit) {
@@ -1907,8 +1914,8 @@
     if (window.IntersectionObserver) {
       new IntersectionObserver(function (seen) {
         var e = seen[seen.length - 1];
-        fab.classList.toggle('covered', e.isIntersecting || e.boundingClientRect.top > 0);
-      }).observe(document.querySelector('.actions-row'));
+        fab.classList.toggle('covered', e.isIntersecting);
+      }, { rootMargin: '0px 0px 100000px 0px' }).observe(document.querySelector('.actions-row')); // counts the row as seen while it is still below the screen
     }
     Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (b) {
       b.addEventListener('click', function () {
@@ -2494,9 +2501,37 @@
     ev.preventDefault();
     var name = $('shopName').value.trim();
     if (!name) return;
-    shopCol().add({ name: name, bought: false, createdAt: Date.now() }).catch(dbError);
+    shopCol().add({ name: name, bought: false, createdAt: Date.now(), by: auth.currentUser.uid, byName: auth.currentUser.email }).catch(dbError);
     $('shopName').value = '';
   });
+  // Tell this person about items someone else in the family has added since they last looked
+  function tellNewItems(user, family, fromCache) {
+    var key = 'et.shopSeen.' + user.uid + '.' + family, seen = null;
+    try { seen = JSON.parse(localStorage.getItem(key)); } catch (e) {}
+    if (!seen && fromCache) return;
+    var fresh = seen ? data.shopping.filter(function (i) { return i.by && i.by !== user.uid && !i.bought && seen.indexOf(i.id) < 0; }) : [];
+    var ids = data.shopping.map(function (i) { return i.id; });
+    localStorage.setItem(key, JSON.stringify((seen || []).concat(ids.filter(function (i) { return !seen || seen.indexOf(i) < 0; })).slice(-500)));
+    if (!fresh.length) return;
+    var who = String(fresh[0].byName || 'Someone').split('@')[0];
+    var text = fresh.length === 1 ? who + ' added ' + fresh[0].name + ' to the shopping list'
+      : fresh.length + ' new items on the shopping list: ' + fresh.map(function (i) { return i.name; }).slice(0, 4).join(', ');
+    function show() {
+      toast(text, [{ label: 'View', run: function () { document.querySelector('[data-tab=tabShop]').click(); } }], 10000);
+    }
+    if (document.body.classList.contains('splashing')) document.addEventListener('opened', function () { setTimeout(show, 1800); }, { once: true });
+    else show();
+    notifyPhone(text);
+  }
+  // A notification in the phone's own notification bar (Android app only)
+  function notifyPhone(text) {
+    var app = window.Capacitor && window.Capacitor.Plugins, bar = app && app.LocalNotifications;
+    if (!bar) return;
+    bar.requestPermissions().then(function (p) {
+      if (p.display !== 'granted') return;
+      return bar.schedule({ notifications: [{ id: Math.floor(Math.random() * 1e9), title: 'Shopping list', body: text }] });
+    }).catch(function () {});
+  }
   function renderShopping() {
     var box = $('shopList');
     box.textContent = '';
@@ -2516,6 +2551,7 @@
       });
       var info = el('div', 'grow');
       info.appendChild(el('div', 'name title', item.name));
+      if (item.by && auth.currentUser && item.by !== auth.currentUser.uid) info.appendChild(el('div', 'sub', 'Added by ' + String(item.byName || 'someone').split('@')[0]));
       var del = el('button', 'btn small danger', 'Remove'); del.type = 'button';
       del.addEventListener('click', function () { shopCol().doc(item.id).delete().catch(dbError); });
       row.appendChild(tick); row.appendChild(info); row.appendChild(del);

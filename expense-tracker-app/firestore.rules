@@ -41,9 +41,15 @@ service cloud.firestore {
       function incoming() { return request.resource.data; }
       function money(v) { return v is number && v >= 0 && v <= 100000000; }
 
+      // Only the owner may set budgets; other members may still update the wallets
+      function walletsOnly() {
+        return (resource == null && incoming().keys().hasOnly(['wallets', 'walletsAt']))
+          || (resource != null && incoming().diff(resource.data).affectedKeys().hasOnly(['wallets', 'walletsAt']));
+      }
+
       allow read: if isFamily();
       allow delete: if isOwner();
-      allow create, update: if isFamily()
+      allow create, update: if isFamily() && (isOwner() || walletsOnly())
         && incoming().keys().hasOnly(['budget', 'categories', 'wallets', 'walletsAt'])
         && (!('budget' in incoming()) || money(incoming().budget))
         && (!('wallets' in incoming()) || (incoming().wallets is map && incoming().wallets.keys().hasOnly(['cash', 'bank', 'upi'])))
@@ -83,9 +89,18 @@ service cloud.firestore {
       }
 
       match /shopping/{itemId} {
+        // Nobody can add an item in someone else's name, or change who added it
+        function honestAuthor() {
+          return (resource == null
+              && (!('by' in incoming()) || incoming().by == request.auth.uid)
+              && (!('byName' in incoming()) || incoming().byName == request.auth.token.email))
+            || (resource != null
+              && incoming().get('by', '') == resource.data.get('by', '')
+              && incoming().get('byName', '') == resource.data.get('byName', ''));
+        }
         allow read, delete: if isFamily();
-        allow create, update: if isFamily()
-          && incoming().keys().hasOnly(['name', 'bought', 'createdAt'])
+        allow create, update: if isFamily() && honestAuthor()
+          && incoming().keys().hasOnly(['name', 'bought', 'createdAt', 'by', 'byName'])
           && incoming().name is string && incoming().name.size() > 0 && incoming().name.size() <= 60
           && incoming().bought is bool
           && incoming().createdAt is number;
