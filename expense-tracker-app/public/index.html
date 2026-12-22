@@ -517,6 +517,15 @@
     dialog[open] { animation: sheet .42s cubic-bezier(.2,.9,.25,1); }
   }
   @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; } .aurora, .done-burst { animation: none !important; } .done-burst { display: none; } }
+
+  /* ---------- Shopping, questions, reminders ---------- */
+  .tabs .btn { min-width: 0; }
+  .shop-add { display: flex; gap: 10px; }
+  .shop-add input { flex: 1; min-width: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  #askAnswer:not(:empty) { white-space: pre-line; padding: 14px; margin-bottom: 14px; border-radius: 18px; border: 1px solid var(--line); background: rgba(183,168,255,.14); }
+  .alert .btn { margin-left: 10px; }
+  .alert a.btn { display: inline-block; text-decoration: none; }
 </style>
 </head>
 <body>
@@ -577,6 +586,7 @@
   <nav class="tabs" role="tablist">
     <button class="btn" type="button" role="tab" data-tab="tabDash" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</button>
     <button class="btn" type="button" role="tab" data-tab="tabTasks" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>Tasks</button>
+    <button class="btn" type="button" role="tab" data-tab="tabShop" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/></svg>Shop</button>
     <button class="btn" type="button" role="tab" data-tab="tabBudget" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Budget</button>
     <button class="btn" type="button" role="tab" data-tab="tabLoans" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg>Lent</button>
   </nav>
@@ -607,7 +617,7 @@
       <button class="action" type="button" data-go="addExpenseBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add</button>
       <button class="action" type="button" data-go="voiceBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Speak</button>
       <button class="action" type="button" data-go="addTaskBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>Task</button>
-      <button class="action" type="button" data-go="addLoanBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg>Lent</button>
+      <button class="action" type="button" data-go="askBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4zM9.5 9a2.5 2.5 0 1 1 3.5 2.3V12.5"/></svg>Ask</button>
     </div>
 
     <div class="donut-card">
@@ -640,6 +650,7 @@
   <div id="tabTasks" hidden>
     <div id="myBox">
       <div class="section-head">
+        <button class="btn" type="button" id="calendarBtn">Add reminders to phone calendar</button>
         <h2>My tasks</h2>
         <button class="btn primary" type="button" id="addTaskBtn">+ Add task</button>
       </div>
@@ -648,7 +659,19 @@
     </div>
   </div>
 
+  <div id="tabShop" hidden>
+    <div class="section-head"><h2>Shopping list</h2></div>
+    <form class="shop-add" id="shopForm" novalidate>
+      <input type="text" id="shopName" maxlength="60" placeholder="Milk, 2 packets" aria-label="Item to buy">
+      <button class="btn primary" type="submit">Add</button>
+    </form>
+    <p class="note" id="shopNote">Everyone in your family sees this list. Tick an item when you buy it.</p>
+    <div id="shopList"></div>
+  </div>
+
   <div id="tabBudget" hidden>
+    <div class="section-head"><h2>Spending by person</h2></div>
+    <div id="personList"></div>
     <div class="section-head"><h2>Budget by type</h2></div>
     <p class="note" id="categorySummary"></p>
     <div id="categoryList"></div>
@@ -810,6 +833,17 @@
   <div class="dialog-actions"><button class="btn" type="button" data-close>Close</button></div>
 </dialog>
 
+<dialog id="askDialog">
+  <h3>Ask about your money</h3>
+  <p class="note">Answers are worked out from what you have recorded in this app.</p>
+  <div class="chips" id="askChips"></div>
+  <div id="askAnswer" aria-live="polite"></div>
+  <form id="askForm" novalidate>
+    <div class="field"><label for="askText">Your question</label><input type="text" id="askText" maxlength="120" placeholder="How much did we spend on food?"></div>
+    <div class="dialog-actions"><button class="btn" type="button" data-close>Close</button><button class="btn primary" type="submit">Ask</button></div>
+  </form>
+</dialog>
+
 <!-- ============ Monthly budget ============ -->
 <dialog id="budgetDialog">
   <form id="budgetForm" novalidate>
@@ -835,6 +869,8 @@
     <li>Press <b>Set budget</b> to choose how much to spend in a month.</li>
     <li>Open <b>Tasks</b> to list bills like rent, and tick each one when it is done.</li>
     <li>Open <b>Budget</b> to set a limit for grocery, eating out and more.</li>
+    <li>Open <b>Shop</b> to write what the family needs to buy.</li>
+    <li>Press <b>Ask</b> to ask where the money went.</li>
     <li>Made a mistake? Press <b>Change</b> or <b>Delete</b> next to it.</li>
     <li>Use the arrows at the top to see other months.</li>
   </ol>
@@ -864,7 +900,7 @@
   var $ = function (id) { return document.getElementById(id); };
 
   // ---------- Data (shared between all members through Firebase) ----------
-  var data = { budget: 0, categories: {}, users: [], expenses: [], loans: [] };
+  var data = { budget: 0, categories: {}, users: [], expenses: [], loans: [], shopping: [] };
   var cfg = window.FIREBASE_CONFIG || {};
   var configured = !!(window.firebase && cfg.apiKey && cfg.apiKey.indexOf('PASTE') !== 0);
   var auth = null, db = null, famRef = null, unsub = [];
@@ -914,11 +950,14 @@
     unsub.push(userCol().onSnapshot(function (q) { data.users = docs(q); render(); }, loadError));
     unsub.push(expCol().onSnapshot(function (q) { data.expenses = docs(q); render(); }, loadError));
     unsub.push(loanCol().onSnapshot(function (q) { data.loans = docs(q); render(); }, loadError));
+    unsub.push(famRef.collection('shopping').onSnapshot(function (q) { data.shopping = docs(q); render(); }, function (e) {
+      $('shopNote').textContent = e && e.code === 'permission-denied' ? 'The shopping list needs the new database rules to be published.' : 'Could not load the list.';
+    }));
   }
   function stopData() {
     unsub.forEach(function (fn) { fn(); });
     unsub = []; famRef = null; familyId = null; members = [];
-    data = { budget: 0, categories: {}, users: [], expenses: [], loans: [] };
+    data = { budget: 0, categories: {}, users: [], expenses: [], loans: [], shopping: [] };
   }
   function deleteUser(id) {
     var refs = [userCol().doc(id)];
@@ -1091,6 +1130,8 @@
     renderAlerts(monthExp, total);
     renderQuick();
     renderLoans();
+    renderShopping();
+    renderPeople(monthExp, total);
 
     // Users
     var list = $('userList');
@@ -1320,6 +1361,16 @@
       out.date = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
     }
 
+    var ago = /(\d+)\s+days?\s+ago/.exec(t), weekday = /last\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)/.exec(t);
+    if (ago || weekday) {
+      var past = new Date();
+      var gap = ago ? Math.min(+ago[1], 365)
+        : (past.getDay() - ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'].indexOf(weekday[1]) + 7) % 7 || 7;
+      past.setDate(past.getDate() - gap);
+      out.date = past.getFullYear() + '-' + pad(past.getMonth() + 1) + '-' + pad(past.getDate());
+      t = t.replace((ago || weekday)[0], ' ');
+    }
+
     // Mode of payment
     for (var i = 0; i < MODES.length; i++) {
       if (MODES[i][0].test(t)) { out.mode = MODES[i][1]; t = t.replace(MODES[i][0], ' '); break; }
@@ -1351,6 +1402,10 @@
     }
     if (!found && $('filterUser').value) found = userById($('filterUser').value);
     if (!found && data.users.length === 1) found = data.users[0];
+    if (!found) {
+      var own = data.users.filter(function (u) { return u.relation === 'Self'; });
+      if (own.length === 1) found = own[0];
+    }
     if (found) out.userId = found.id;
 
     // Amount
@@ -1422,6 +1477,7 @@
 
   var recog = null;
   $('voiceBtn').addEventListener('click', function () {
+    if (native) { listenOnPhone(); return; }
     if (recog) { recog.stop(); return; }
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) { toast('Voice input is not supported in this browser. Try Chrome or Edge.', null, 5000); return; }
@@ -1802,10 +1858,24 @@
   });
 
   // ---------- Reminders and budget warnings ----------
+  function daysSince(date) { return Math.round((new Date(todayStr()) - new Date(date)) / 86400000); }
   function renderAlerts(monthExp) {
     var box = $('alerts');
     box.textContent = '';
-    function add(text, bad) { box.appendChild(el('div', 'alert' + (bad ? ' bad' : ''), text)); }
+    function add(text, bad) { var n = el('div', 'alert' + (bad ? ' bad' : ''), text); box.appendChild(n); return n; }
+    // Who has not written anything down for a while
+    data.users.forEach(function (u) {
+      var last = data.expenses.reduce(function (d, e) { return e.userId === u.id && e.date > d ? e.date : d; }, '');
+      if (!last || daysSince(last) < 3) return;
+      var n = add(u.name + ' has not added an expense for ' + daysSince(last) + ' days.');
+      if (!/^\d{10}$/.test(u.mobile || '')) return;
+      var link = el('a', 'btn small', 'Remind on WhatsApp');
+      link.href = 'https://wa.me/91' + u.mobile + '?text=' + encodeURIComponent('Please add your expenses in our Expense Tracker.');
+      link.target = '_blank'; link.rel = 'noopener noreferrer';
+      n.appendChild(link);
+    });
+    if (data.expenses.length && !data.expenses.some(function (e) { return e.date === todayStr(); }) && new Date().getHours() >= 18)
+      add('No expense written today. Did you spend anything?');
     var soon = new Date(); soon.setDate(soon.getDate() + 3);
     var limitDay = soon.getFullYear() + '-' + pad(soon.getMonth() + 1) + '-' + pad(soon.getDate());
     myTasks.forEach(function (t) {
@@ -1874,6 +1944,30 @@
     });
   }
 
+  // ---------- Inside the Android app ----------
+  var native = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() ? window.Capacitor.Plugins : null;
+  function saveFile(name, text, type) {
+    if (native) {
+      native.Filesystem.writeFile({ path: name, data: text, directory: 'CACHE', encoding: 'utf8' })
+        .then(function (r) { return native.Share.share({ title: name, url: r.uri }); })
+        .catch(function (e) { if (!/cancel/i.test((e && e.message) || '')) toast('Could not share the file.', null, 5000); });
+      return;
+    }
+    var url = URL.createObjectURL(new Blob([text], { type: type }));
+    var link = el('a'); link.href = url; link.download = name;
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+  function listenOnPhone() {
+    var speech = native.SpeechRecognition;
+    speech.requestPermissions().then(function (p) {
+      if (p.speechRecognition !== 'granted') { toast('Allow the microphone to use voice.', null, 5000); return; }
+      return speech.start({ language: $('voiceLang').value, maxResults: 1, popup: true }).then(function (r) {
+        if (r && r.matches && r.matches[0]) handleSpeech(r.matches[0]);
+      });
+    }).catch(function () { toast('Voice input failed. Try again.', null, 5000); });
+  }
+
   // ---------- Download for Excel ----------
   function cell(v) {
     v = String(v);
@@ -1887,10 +1981,151 @@
       .sort(function (a, b) { return a.date < b.date ? -1 : 1; })
       .map(function (e) { var u = userById(e.userId); return [e.date, e.item, categoryOf(e), u ? u.name : '', e.mode, e.amount]; }));
     var csv = '\ufeff' + rows.map(function (r) { return r.map(cell).join(','); }).join('\r\n');
-    var url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    var link = el('a'); link.href = url; link.download = 'expenses-' + key + '.csv';
-    document.body.appendChild(link); link.click(); link.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    saveFile('expenses-' + key + '.csv', csv, 'text/csv');
+  });
+
+  // ---------- Spending by person ----------
+  function renderPeople(monthExp, total) {
+    var box = $('personList');
+    box.textContent = '';
+    if (!data.users.length) { box.appendChild(el('div', 'empty', 'Add family members to compare.')); return; }
+    data.users.map(function (u) {
+      return { name: u.name, spent: monthExp.reduce(function (s, e) { return e.userId === u.id ? s + e.amount : s; }, 0) };
+    }).sort(function (x, y) { return y.spent - x.spent; }).forEach(function (p) {
+      var block = el('div', 'report');
+      block.appendChild(el('div', '', p.name + ': ' + fmt(p.spent)));
+      var bar = el('div', 'bar'), fill = el('i');
+      fill.style.width = (total ? p.spent / total * 100 : 0) + '%';
+      bar.appendChild(fill); block.appendChild(bar); box.appendChild(block);
+    });
+  }
+
+  // ---------- Shared shopping list ----------
+  function shopCol() { return famRef.collection('shopping'); }
+  $('shopForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var name = $('shopName').value.trim();
+    if (!name) return;
+    shopCol().add({ name: name, bought: false, createdAt: Date.now() }).catch(dbError);
+    $('shopName').value = '';
+  });
+  function renderShopping() {
+    var box = $('shopList');
+    box.textContent = '';
+    if (!data.shopping.length) { box.appendChild(el('div', 'empty', 'Nothing to buy. Add the first item above.')); return; }
+    data.shopping.slice().sort(function (x, y) { return (x.bought - y.bought) || (x.createdAt - y.createdAt); }).forEach(function (item) {
+      var row = el('div', 'row' + (item.bought ? ' done' : ''));
+      var tick = el('input'); tick.type = 'checkbox'; tick.checked = item.bought;
+      tick.setAttribute('aria-label', 'Bought: ' + item.name);
+      tick.addEventListener('change', function () {
+        shopCol().doc(item.id).update({ bought: tick.checked }).catch(dbError);
+        if (!tick.checked) return;
+        toast('Bought: ' + item.name, [{ label: 'Add the cost', run: function () {
+          openExpense(null);
+          if (!data.users.length) return;
+          $('eItem').value = item.name; $('eCat').value = 'Grocery';
+        } }], 10000);
+      });
+      var info = el('div', 'grow');
+      info.appendChild(el('div', 'name title', item.name));
+      var del = el('button', 'btn small danger', 'Remove'); del.type = 'button';
+      del.addEventListener('click', function () { shopCol().doc(item.id).delete().catch(dbError); });
+      row.appendChild(tick); row.appendChild(info); row.appendChild(del);
+      box.appendChild(row);
+    });
+  }
+
+  // ---------- Questions about your money ----------
+  var ASK_WORDS = [
+    [/grocer|ration|vegetable|milk/, 'Grocery'], [/food|eat|restaurant|dining/, 'Eating out'], [/\brent\b/, 'Rent'], [/light|electric/, 'Light bill'],
+    [/travel|petrol|diesel|transport/, 'Travel'], [/medic|doctor|health/, 'Medical'], [/shopping|clothes/, 'Shopping'], [/misc|other/, 'Miscellaneous']
+  ];
+  function answer(question) {
+    var q = question.toLowerCase().replace(/(\d),(?=\d)/g, '$1');
+    var back = /last month/.test(q) ? 1 : 0;
+    var when = new Date(now.getFullYear(), now.getMonth() - back, 1);
+    var key = when.getFullYear() + '-' + pad(when.getMonth() + 1), label = back ? 'last month' : 'this month';
+    var rows = data.expenses.filter(function (e) { return e.date.slice(0, 7) === key; });
+    function sum(list) { return list.reduce(function (s, e) { return s + e.amount; }, 0); }
+    function ofType(c) { return rows.filter(function (e) { return categoryOf(e) === c; }); }
+    var total = sum(rows), left = (data.budget || 0) - total;
+    var types = CATEGORIES.map(function (c) { return { c: c, v: sum(ofType(c)) }; })
+      .filter(function (x) { return x.v; }).sort(function (x, y) { return y.v - x.v; });
+    var daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
+
+    if (/afford|can (we|i) buy/.test(q)) {
+      var m = /(\d+(?:\.\d+)?)\s*(k|thousand|lakh)?/.exec(q);
+      if (!m) return 'Tell me the price, for example: Can we afford a 5000 purchase?';
+      var price = parseFloat(m[1]) * (!m[2] ? 1 : m[2] === 'lakh' ? 100000 : 1000);
+      if (!data.budget) return 'Set a monthly budget first, then I can check this.';
+      var after = left - price;
+      return (after >= 0 ? 'Yes, it fits your budget. ' + fmt(after) + ' would be left for the next ' + daysLeft + ' days, about ' + fmt(Math.floor(after / daysLeft)) + ' a day.'
+        : 'No, it is ' + fmt(-after) + ' more than what is left of this month\'s budget.')
+        + '\nThis looks only at your budget, not your bank balance or bills still to pay.';
+    }
+    if (!rows.length) return 'Nothing is recorded ' + label + ' yet.';
+    if (/reduce|save|cut|less/.test(q)) {
+      var tips = [];
+      CATEGORIES.forEach(function (c) {
+        var limit = data.categories[c] || 0, v = sum(ofType(c));
+        if (limit && v > limit) tips.push(c + ' is ' + fmt(v - limit) + ' over its limit.');
+      });
+      types.filter(function (x) { return x.c !== 'Rent' && x.c !== 'Medical'; }).slice(0, 2).forEach(function (x) {
+        tips.push('Spending 10% less on ' + x.c + ' would save ' + fmt(Math.round(x.v / 10)) + '.');
+      });
+      if (!data.budget) tips.push('Set a monthly budget so you get a warning in time.');
+      return tips.join('\n') || 'Your spending ' + label + ' is within your limits.';
+    }
+    for (var i = 0; i < ASK_WORDS.length; i++) {
+      if (ASK_WORDS[i][0].test(q) && !/where|most/.test(q)) {
+        var c = ASK_WORDS[i][1], list = ofType(c);
+        return 'You spent ' + fmt(sum(list)) + ' on ' + c + ' ' + label + ' (' + list.length + (list.length === 1 ? ' expense).' : ' expenses).');
+      }
+    }
+    var person = data.users.filter(function (u) { return q.indexOf(u.name.toLowerCase()) >= 0; })[0];
+    if (person) return person.name + ' spent ' + fmt(sum(rows.filter(function (e) { return e.userId === person.id; }))) + ' ' + label + '.';
+    if (/who/.test(q)) {
+      var who = data.users.map(function (u) { return { n: u.name, v: sum(rows.filter(function (e) { return e.userId === u.id; })) }; })
+        .sort(function (x, y) { return y.v - x.v; });
+      return who.map(function (x) { return x.n + ': ' + fmt(x.v); }).join('\n');
+    }
+    if (/where|most|go\b|went/.test(q)) {
+      return 'Most money ' + label + ' went to:\n' + types.slice(0, 3).map(function (x, n) {
+        return (n + 1) + '. ' + x.c + ': ' + fmt(x.v) + ' (' + Math.round(x.v / total * 100) + '%)';
+      }).join('\n');
+    }
+    if (/left|remain|balance/.test(q)) return data.budget ? fmt(left) + ' is left of this month\'s budget.' : 'Set a monthly budget to see what is left.';
+    if (/total|spen/.test(q)) return 'You spent ' + fmt(total) + ' ' + label + '.';
+    return 'I did not understand that. Try one of the questions above.';
+  }
+  function ask(q) { $('askText').value = q; $('askAnswer').textContent = answer(q); }
+  ['Where did most of our money go?', 'How much did we spend on food?', 'Can we afford a ₹5,000 purchase?', 'How can we reduce expenses?'].forEach(function (q) {
+    var b = el('button', 'btn small', q); b.type = 'button';
+    b.addEventListener('click', function () { ask(q.replace('₹', '')); });
+    $('askChips').appendChild(b);
+  });
+  var askOpen = el('button'); askOpen.id = 'askBtn'; askOpen.type = 'button'; askOpen.hidden = true;
+  document.body.appendChild(askOpen);
+  askOpen.addEventListener('click', function () { $('askForm').reset(); $('askAnswer').textContent = ''; $('askDialog').showModal(); });
+  $('askForm').addEventListener('submit', function (ev) { ev.preventDefault(); if ($('askText').value.trim()) ask($('askText').value.trim()); });
+
+  // ---------- Reminders in the phone's own calendar (they ring even when the app is closed) ----------
+  function icsText(s) { return s.replace(/[\\;,]/g, '\\$&').replace(/[\r\n]+/g, ' '); }
+  function event_(uid, day, time, title, repeat) {
+    var stamp = day.replace(/-/g, '') + 'T' + time;
+    return ['BEGIN:VEVENT', 'UID:' + uid + '@expense-tracker', 'DTSTAMP:' + stamp, 'DTSTART:' + stamp, 'DURATION:PT10M']
+      .concat(repeat ? ['RRULE:FREQ=' + repeat] : [], ['SUMMARY:' + icsText(title),
+        'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText(title), 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT']);
+  }
+  $('calendarBtn').addEventListener('click', function () {
+    var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Expense Tracker//EN']
+      .concat(event_('daily', todayStr(), '200000', 'Write today\'s expenses', 'DAILY'));
+    myTasks.forEach(function (t) {
+      var due = dueThisTime(t);
+      if (due && !isDone(t)) lines = lines.concat(event_(t.id, due, '090000', t.title, t.monthly ? 'MONTHLY' : ''));
+    });
+    saveFile('expense-reminders.ics', lines.concat('END:VCALENDAR').join('\r\n'), 'text/calendar');
+    toast(native ? 'Choose your calendar app to add the reminders.' : 'Open the downloaded file to add the reminders to your calendar.', null, 7000);
   });
 
   // ---------- Money lent and borrowed ----------
@@ -2014,7 +2249,7 @@
   } else {
     showLogin();
   }
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  if (!native && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 })();
 </script>
 </body>

@@ -70,6 +70,15 @@ service cloud.firestore {
           && incoming().createdAt is number;
       }
 
+      match /shopping/{itemId} {
+        allow read, delete: if isFamily();
+        allow create, update: if isFamily()
+          && incoming().keys().hasOnly(['name', 'bought', 'createdAt'])
+          && incoming().name is string && incoming().name.size() > 0 && incoming().name.size() <= 60
+          && incoming().bought is bool
+          && incoming().createdAt is number;
+      }
+
       match /loans/{loanId} {
         allow read, delete: if isFamily();
         allow create, update: if isFamily()
