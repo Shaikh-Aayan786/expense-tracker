@@ -1,7 +1,6 @@
 package com.shaikhaayan.expensetracker;
 
 import android.content.Context;
-import android.view.WindowManager;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -20,15 +19,12 @@ public class WidgetBridge extends Plugin {
         call.resolve();
     }
 
-    // Blocks screenshots and the picture in the recent apps list
+    // Hides the picture in the recent apps list while App lock is on
     @PluginMethod
     public void secure(PluginCall call) {
         boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
         getContext().getSharedPreferences("widget", Context.MODE_PRIVATE).edit().putBoolean("secure", on).apply();
-        getActivity().runOnUiThread(() -> {
-            if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-            else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        });
+        getActivity().runOnUiThread(() -> ((MainActivity) getActivity()).hideInRecents(on));
         call.resolve();
     }
 }

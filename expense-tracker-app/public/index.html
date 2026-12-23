@@ -673,6 +673,51 @@
   @media (max-width: 720px) { dialog:not([open]) { opacity: 1; transform: translateY(100%); } }
   body:has(#lockScreen:not([hidden])) dialog { transition: none; } /* when the app locks, money details go at once */
   #toast { z-index: 45; } /* above the round + button, so its buttons can be pressed */
+  /* ---------- Ten more animations ---------- */
+  @property --orb { syntax: '<color>'; inherits: true; initial-value: #8f7dff; }
+  #remainTile { transition: transform .25s ease-out, --orb 1.4s ease; } /* the liquid changes colour slowly */
+  .gauge .used { transition: stroke-dasharray 1.2s cubic-bezier(.2,.8,.2,1); }
+  .drip, .bead, .stream, .ringlet { position: absolute; z-index: 1; pointer-events: none; }
+  .drip { left: 50%; top: 0; width: 22px; height: 22px; margin: -11px; border-radius: 0 50% 50% 50%; background: linear-gradient(135deg, #fff, var(--orb) 60%); }
+  .bead { width: 9px; height: 9px; margin: -4px; border-radius: 50%; background: var(--orb); box-shadow: inset 1px 1px 2px rgba(255,255,255,.7); }
+  .stream { left: 50%; top: -24px; width: 12px; margin-left: -6px; border-radius: 6px; background: linear-gradient(90deg, var(--orb), #fff 45%, var(--orb)); opacity: .85; }
+  .ringlet { left: 50%; width: 60px; height: 16px; margin: -8px -30px; border: 2px solid #fff; border-radius: 50%; }
+
+  /* Swipe the month */
+  #appView { overflow-x: clip; }
+  #tabDash { touch-action: pan-y; }
+  #tabDash .users { touch-action: auto; }
+
+  /* A popup grows out of the button that opened it, and goes back into it */
+  dialog.home { transform-origin: 0 0; transition: transform .3s cubic-bezier(.4,0,.6,1), opacity .3s cubic-bezier(.8,0,1,.5), display .3s allow-discrete, overlay .3s allow-discrete; }
+  dialog.home > * { transition: opacity .1s; }
+  dialog.home:not([open]) { opacity: 0; transform: var(--home); }
+  dialog.home:not([open]) > * { opacity: 0; }
+
+  .crumple { position: fixed; z-index: 60; margin: 0; pointer-events: none; }
+  .crumple tr { margin: 0; background: #26243a; }
+  .ball { position: fixed; z-index: 61; width: 58px; height: 54px; margin: -27px -29px; pointer-events: none;
+    clip-path: polygon(18% 12%, 42% 2%, 63% 9%, 86% 20%, 98% 46%, 90% 72%, 72% 94%, 45% 98%, 20% 88%, 4% 62%, 7% 34%);
+    background: linear-gradient(118deg, transparent 48%, rgba(0,0,0,.28) 49%, transparent 62%), linear-gradient(35deg, transparent 40%, rgba(0,0,0,.2) 41%, transparent 58%), linear-gradient(80deg, transparent 55%, rgba(255,255,255,.7) 56%, transparent 70%), linear-gradient(160deg, #f4f1ff, #a79fd0); }
+
+  #basket { display: flex; align-items: center; gap: 8px; margin-left: auto; font-weight: 700; }
+  #basket svg { width: 44px; height: 44px; fill: none; stroke: #b7a8ff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+  #basket .in { fill: #8f7dff; stroke: none; transform-origin: 50% 19px; transform: scaleY(var(--full, 0)); transition: transform .6s cubic-bezier(.3,1.5,.5,1); }
+  #basket[hidden] { display: none; }
+  #tabShop .section-head { flex-wrap: nowrap; }
+  #tabShop .section-head h2 { flex: 1 1 0; width: auto; min-width: 0; }
+  #basket { flex: none; }
+  .hop { position: fixed; z-index: 60; max-width: 220px; padding: 8px 14px; border-radius: 99px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 700; color: #12111a; background: linear-gradient(160deg, #fff, #b7a8ff); pointer-events: none; }
+
+  .donut-card, .health { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .25s ease-out; }
+
+  #cheerDialog { width: 100%; max-width: 100%; height: 100%; max-height: 100%; padding: 24px; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: hidden; }
+  #cheerDialog[open] { display: grid; place-items: center; animation: fade .3s; }
+  #cheerDialog:not([open]) { opacity: 0; transform: none; }
+  .cheer { width: min(340px, 100%); padding: 30px 24px 24px; border: 1px solid var(--line); border-radius: 28px; text-align: center; background: #1a1924; }
+  .cheer .big { margin: 8px 0; font-size: 46px; font-weight: 800; color: #7ee081; }
+  .cheer .btn { width: 100%; }
+  .confetti { position: fixed; top: -20px; width: 10px; height: 16px; border-radius: 2px; pointer-events: none; }
 </style>
 </head>
 <body>
@@ -837,7 +882,7 @@
   </div>
 
   <div id="tabShop" hidden>
-    <div class="section-head"><h2>Shopping list</h2></div>
+    <div class="section-head"><h2>Shopping list</h2><div id="basket" hidden><span id="basketText"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path class="in" d="M4.6 10h14.8l-1.6 9H6.2z"/><path d="M3 9.5h18M4.5 9.5l1.6 10h11.8l1.6-10M8 9.5l3-6M16 9.5l-3-6M9.5 13v3.5M14.5 13v3.5"/></svg></div></div>
     <form class="shop-add" id="shopForm" novalidate>
       <input type="text" id="shopName" maxlength="60" placeholder="Milk, 2 packets" aria-label="Item to buy">
       <button class="btn primary" type="submit">Add</button>
@@ -987,7 +1032,7 @@
     <p>Choose a 4 digit PIN for this phone. Leave it empty to turn the lock off. In the Android app you can then open it with your fingerprint too.</p>
     <div class="field"><label for="pinNew">New PIN</label><input type="password" id="pinNew" inputmode="numeric" maxlength="4" autocomplete="off"></div>
     <div class="field"><label for="lockAfter">Lock after leaving the app</label><select id="lockAfter"><option value="0">Right away</option><option value="30000">After 30 seconds</option><option value="60000">After 1 minute</option><option value="300000">After 5 minutes</option></select></div>
-    <p class="note">While the lock is on, the widget hides your money and screenshots are blocked.</p>
+    <p class="note">While the lock is on, the widget hides your money.</p>
     <div class="dialog-actions"><div class="error" id="pinError" role="alert"></div><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="submit">Save</button></div>
   </form>
 </dialog>
@@ -1070,6 +1115,16 @@
   <div class="dialog-actions"><button class="btn primary" type="button" data-close>OK, got it</button></div>
 </dialog>
 
+<!-- ============ Month finished under budget ============ -->
+<dialog id="cheerDialog" aria-labelledby="cheerTitle">
+  <div class="cheer">
+    <h3 id="cheerTitle">Well done!</h3>
+    <div id="cheerMonth"></div>
+    <div class="big" id="cheerAmount"></div>
+    <button class="btn primary" type="button">Close</button>
+  </div>
+</dialog>
+
 <!-- ============ Confirm delete ============ -->
 <dialog id="confirmDialog">
   <h3>Please confirm</h3>
@@ -1145,15 +1200,16 @@
     if (amount && savedPin()) { amount = '\u20B9 \u2022\u2022\u2022\u2022'; detail = 'Hidden while App lock is on'; }
     if (w) w.update({ amount: amount, detail: detail }).catch(function () {});
   }
+  var arrived = {}; // which lists have come from the database, so that loading is not mistaken for spending
   function startData(user, id) {
     stopData();
     familyId = id;
     setupPush(user, id);
     famRef = db.collection('families').doc(id);
     if (id === user.uid) unsub.push(famRef.collection('members').onSnapshot(function (q) { members = docs(q); showMembers(); }, loadError));
-    unsub.push(famRef.onSnapshot(function (s) { var f = (s.exists && s.data()) || {}; data.budget = f.budget || 0; data.categories = f.categories || {}; data.wallets = f.wallets || {}; data.walletsAt = f.walletsAt || {}; render(); }, loadError));
+    unsub.push(famRef.onSnapshot(function (s) { var f = (s.exists && s.data()) || {}; data.budget = f.budget || 0; data.categories = f.categories || {}; data.wallets = f.wallets || {}; data.walletsAt = f.walletsAt || {}; render(); arrived.budget = true; celebrate(); }, loadError));
     unsub.push(userCol().onSnapshot(function (q) { data.users = docs(q); render(); }, loadError));
-    unsub.push(expCol().onSnapshot(function (q) { data.expenses = docs(q); render(); }, loadError));
+    unsub.push(expCol().onSnapshot(function (q) { data.expenses = docs(q); render(); arrived.expenses = true; celebrate(); }, loadError));
     unsub.push(loanCol().onSnapshot(function (q) { data.loans = docs(q); render(); }, loadError));
     unsub.push(famRef.collection('recurring').onSnapshot(function (q) { data.recurring = docs(q); addDueRepeats(); render(); }, function () {}));
     unsub.push(famRef.collection('shopping').onSnapshot(function (q) { data.shopping = docs(q); render(); tellNewItems(user, id, q.metadata && q.metadata.fromCache); }, function (e) {
@@ -1163,7 +1219,7 @@
   function stopData() {
     showOnWidget('', '');
     unsub.forEach(function (fn) { fn(); });
-    unsub = []; famRef = null; familyId = null; members = [];
+    unsub = []; famRef = null; familyId = null; members = []; arrived = {}; ringWas = null;
     data = { budget: 0, categories: {}, users: [], expenses: [], loans: [], shopping: [], recurring: [], wallets: {}, walletsAt: {} };
   }
   function deleteUser(id) {
@@ -1337,7 +1393,7 @@
     $('bar').hidden = true;
     $('gauge').style.strokeDasharray = Math.min(100, ratio * 100) + ' 100';
     $('gauge').style.opacity = total && budget ? 1 : 0;
-    $('liquid').style.setProperty('--level', budget ? Math.max(0, Math.min(.92, 1 - ratio)) : 0);
+    fillRing(key, total, budget, ratio);
     $('gaugeText').textContent = budget ? Math.round(ratio * 100) + '% used' : 'Set a budget to start';
     $('barFill').style.width = Math.min(100, ratio * 100) + '%';
 
@@ -1441,6 +1497,7 @@
       del.style.marginLeft = '6px';
       del.addEventListener('click', function () {
         confirmDelete('Delete "' + e.item + '" (' + fmt(e.amount) + ')?', function () {
+          crumple(tr);
           expCol().doc(e.id).delete().catch(dbError);
           toast('Deleted: ' + e.item, [{ label: 'Undo', run: function () {
             expCol().doc(e.id).set({ item: e.item, amount: e.amount, mode: e.mode, userId: e.userId, date: e.date, category: categoryOf(e), createdAt: e.createdAt || Date.now() }).catch(dbError);
@@ -2061,48 +2118,6 @@
     watcher.observe(document.querySelector('.donut-card'));
   })();
 
-  // ---------- The liquid stays level when the phone is tilted ----------
-  // Which way is down comes from the motion sensor. A spring makes the liquid overshoot and settle, and it stops when the phone is still.
-  (function () {
-    var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (still || !window.DeviceMotionEvent || !window.IntersectionObserver) return;
-    var liquid = $('liquid'), waves = liquid.children, gauge = document.querySelector('.gauge');
-    var apple = /iPhone|iPad|iPod/.test(navigator.userAgent) ? -1 : 1; // iPhones report the opposite direction
-    var angle = 0, speed = 0, target = 0, running = false, last = 0, onScreen = false, listening = false;
-    function limit(v, most) { return Math.max(-most, Math.min(most, v)); }
-    function step(t) {
-      var dt = Math.min(.033, Math.max(.001, (t - last) / 1000)); last = t;
-      speed += ((target - angle) * 60 - speed * 5) * dt;
-      angle += speed * dt;
-      if (Math.abs(speed) < .6 && Math.abs(target - angle) < .3) { angle = target; speed = 0; running = false; }
-      liquid.style.transform = 'rotate(' + angle.toFixed(2) + 'deg)';
-      waves[0].style.transform = 'rotate(' + limit(speed * .07, 13).toFixed(2) + 'deg)';
-      waves[1].style.transform = 'rotate(' + limit(speed * -.1, 18).toFixed(2) + 'deg)';
-      if (running && listening) requestAnimationFrame(step); else running = false;
-    }
-    function moved(ev) {
-      var g = ev.accelerationIncludingGravity;
-      if (!g || g.x === null || g.y === null) return;
-      var x = g.x * apple, y = g.y * apple, flat = Math.min(1, Math.sqrt(x * x + y * y) / 4); // lying on a table there is no "down" on the screen
-      var want = Math.atan2(x, y) * 180 / Math.PI * flat;
-      want += Math.round((target - want) / 360) * 360; // the short way round
-      if (Math.abs(want - target) < 1.5) return; // a steady hand still trembles
-      target = want;
-      if (!running) { running = true; last = performance.now(); requestAnimationFrame(step); }
-    }
-    // The sensor is only used while the ring can be seen
-    function update() {
-      var on = onScreen && !document.hidden;
-      if (on === listening) return;
-      listening = on;
-      window[on ? 'addEventListener' : 'removeEventListener']('devicemotion', moved);
-    }
-    new IntersectionObserver(function (list) { onScreen = list[list.length - 1].isIntersecting; update(); }).observe(gauge);
-    document.addEventListener('visibilitychange', update);
-    // An iPhone asks first, and only after a tap
-    if (DeviceMotionEvent.requestPermission) gauge.addEventListener('click', function () { DeviceMotionEvent.requestPermission().catch(function () {}); }, { once: true });
-  })();
-
   // ---------- A different picture behind every tab ----------
   // Home: silk. Tasks: ticks drawing themselves. Shop: bubbles rising.
   // Budget: columns growing. Lent: two arrows going out and coming back.
@@ -2254,6 +2269,299 @@
   // ---------- Motion and charts ----------
   var shown = {};
   var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // ---------- The liquid in the ring ----------
+  // Spending lets a drop fall in, a bigger budget pours in, and the colour warms up as the money runs low.
+  var ringWas = null, ringWant = null, ringRun = 0, ringBusy = false;
+  var sloshLiquid = function () {}; // replaced below when motion is allowed
+  function ringColour(used) {
+    var stops = [[.5, [143, 125, 255]], [.8, [255, 178, 62]], [1, [255, 77, 109]]];
+    if (used <= stops[0][0]) return 'rgb(' + stops[0][1] + ')';
+    for (var i = 1; i < stops.length; i++) {
+      var a = stops[i - 1], b = stops[i];
+      if (used <= b[0]) return 'rgb(' + a[1].map(function (v, n) { return Math.round(v + (b[1][n] - v) * (used - a[0]) / (b[0] - a[0])); }) + ')';
+    }
+    return 'rgb(' + stops[2][1] + ')';
+  }
+  function settleRing() {
+    ringBusy = false;
+    $('liquid').style.setProperty('--level', ringWant.level);
+    $('remainTile').style.setProperty('--orb', ringWant.colour);
+  }
+  function ringInView() {
+    var r = document.querySelector('.gauge').getBoundingClientRect();
+    return r.height > 0 && r.bottom > 60 && r.top < window.innerHeight - 60 && !document.hidden && !document.body.classList.contains('splashing') && $('lockScreen').hidden;
+  }
+  function fillRing(month, total, budget, used) {
+    var was = ringWas;
+    ringWas = { month: month, total: total, budget: budget };
+    ringWant = { level: budget ? Math.max(0, Math.min(.92, 1 - used)) : 0, colour: ringColour(used) };
+    var same = was && was.month === month;
+    if (same && budget && arrived.budget && arrived.expenses && !calm && document.body.animate && ringInView()) {
+      var how = budget > was.budget ? pourIn : budget === was.budget && total > was.total ? dropIn : null;
+      if (how) {
+        var run = ++ringRun;
+        ringBusy = true;
+        setTimeout(function () { if (run === ringRun) how(run); }, 750); // after the popup has closed
+        return;
+      }
+    }
+    if (ringBusy && same) return; // the drop on its way will bring the newest level
+    ringRun++;
+    settleRing();
+  }
+  function surface() { return 10 + (1 - (parseFloat($('liquid').style.getPropertyValue('--level')) || 0)) * 80; } // in % of the ring's height
+  function dropIn(run) {
+    var gauge = document.querySelector('.gauge'), drip = el('i', 'drip'), fall = gauge.offsetHeight * Math.min(88, surface() + 4) / 100;
+    gauge.appendChild(drip);
+    drip.animate([
+      { transform: 'translateY(0) rotate(45deg) scale(0)' },
+      { transform: 'translateY(0) rotate(45deg) scale(1)', offset: .35, easing: 'cubic-bezier(.5,0,.9,.6)' },
+      { transform: 'translateY(' + fall + 'px) rotate(45deg) scale(1)' }
+    ], { duration: 800, fill: 'forwards' }).onfinish = function () {
+      drip.remove();
+      if (run !== ringRun) return;
+      splashUp(10);
+      settleRing();
+      sloshLiquid(190);
+    };
+  }
+  function pourIn(run) {
+    var gauge = document.querySelector('.gauge'), stream = el('i', 'stream');
+    stream.style.height = gauge.offsetHeight * Math.min(90, surface() + 6) / 100 + 24 + 'px';
+    gauge.appendChild(stream);
+    stream.animate([
+      { transform: 'scaleY(0)', transformOrigin: 'top' }, { transform: 'scaleY(1)', transformOrigin: 'top', offset: .2 },
+      { transform: 'scaleY(1)', transformOrigin: 'bottom', offset: .201 }, { transform: 'scaleY(1)', transformOrigin: 'bottom', offset: .8 },
+      { transform: 'scaleY(0)', transformOrigin: 'bottom' }
+    ], { duration: 1500 }).onfinish = function () { stream.remove(); };
+    setTimeout(function () { if (run === ringRun) { splashUp(8); settleRing(); sloshLiquid(150); } }, 320);
+    setTimeout(function () { if (run === ringRun) sloshLiquid(-170); }, 950);
+  }
+  function splashUp(count) {
+    var gauge = document.querySelector('.gauge'), top = Math.min(88, surface()) + '%', ringlet = el('i', 'ringlet');
+    ringlet.style.top = top;
+    gauge.appendChild(ringlet);
+    ringlet.animate([{ transform: 'scale(.2)', opacity: .8 }, { transform: 'scale(2.6)', opacity: 0 }], { duration: 750, easing: 'ease-out' }).onfinish = function () { ringlet.remove(); };
+    for (var i = 0; i < count; i++) (function (i) {
+      var bead = el('i', 'bead'), side = (i / (count - 1) - .5) * 150, high = 45 + Math.random() * 50, size = .5 + Math.random() * .7;
+      bead.style.left = '50%'; bead.style.top = top;
+      gauge.appendChild(bead);
+      bead.animate([
+        { transform: 'translate(0,0) scale(' + size + ')', easing: 'cubic-bezier(.2,.7,.5,1)' },
+        { transform: 'translate(' + side * .55 + 'px,' + -high + 'px) scale(' + size + ')', offset: .45, easing: 'cubic-bezier(.5,0,.8,.4)' },
+        { transform: 'translate(' + side + 'px,14px) scale(' + size * .5 + ')', opacity: .6 }
+      ], { duration: 700 + Math.random() * 250 }).onfinish = function () { bead.remove(); };
+    })(i);
+  }
+
+  // ---------- The liquid stays level when the phone is tilted, and splashes when it is shaken ----------
+  // Which way is down comes from the motion sensor. A spring makes the liquid overshoot and settle.
+  (function () {
+    if (calm || !window.IntersectionObserver || !document.body.animate) return;
+    var liquid = $('liquid'), waves = liquid.children, gauge = document.querySelector('.gauge'), home = $('tabDash');
+    var apple = /iPhone|iPad|iPod/.test(navigator.userAgent) ? -1 : 1; // iPhones report the opposite direction
+    var angle = 0, speed = 0, target = 0, running = false, last = 0, onScreen = false, listening = false;
+    var before = null, shook = 0, rest = null, leanAt = 0, leanX = 0, leanY = 0;
+    function limit(v, most) { return Math.max(-most, Math.min(most, v)); }
+    function step(t) {
+      var dt = Math.min(.033, Math.max(.001, (t - last) / 1000)); last = t;
+      speed += ((target - angle) * 60 - speed * 5) * dt;
+      angle += speed * dt;
+      if (Math.abs(speed) < .6 && Math.abs(target - angle) < .3) { angle = target; speed = 0; running = false; }
+      liquid.style.transform = 'rotate(' + angle.toFixed(2) + 'deg)';
+      waves[0].style.transform = 'rotate(' + limit(speed * .07, 13).toFixed(2) + 'deg)';
+      waves[1].style.transform = 'rotate(' + limit(speed * -.1, 18).toFixed(2) + 'deg)';
+      if (running && onScreen && !document.hidden) requestAnimationFrame(step); else running = false;
+    }
+    function start() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(step); } }
+    sloshLiquid = function (push) { speed = limit(speed + push, 420); start(); };
+    // The cards lean a few degrees, measured from however the phone is being held
+    function lean(x, y) {
+      rest = rest === null ? y : rest + (y - rest) * .03;
+      var now = performance.now(), ry = limit(x * .5, 3.5), rx = limit((rest - y) * .7, 2.5);
+      if (now - leanAt < 80 || Math.abs(rx - leanX) + Math.abs(ry - leanY) < .4) return;
+      leanAt = now; leanX = rx; leanY = ry;
+      home.style.setProperty('--rx', rx.toFixed(1) + 'deg');
+      home.style.setProperty('--ry', ry.toFixed(1) + 'deg');
+    }
+    function moved(ev) {
+      var g = ev.accelerationIncludingGravity;
+      if (!g || g.x === null || g.y === null) return;
+      var x = g.x * apple, y = g.y * apple, z = (g.z || 0) * apple, now = performance.now();
+      var jolt = before ? Math.abs(x - before[0]) + Math.abs(y - before[1]) + Math.abs(z - before[2]) : 0;
+      before = [x, y, z];
+      if (jolt > 16) {
+        if (now - shook > 260) { shook = now; sloshLiquid(speed < 0 ? 330 : -330); if (parseFloat(liquid.style.getPropertyValue('--level'))) splashUp(7); }
+        return;
+      }
+      if (now - shook < 350) return; // while shaking there is no steady "down"
+      lean(x, y);
+      var flat = Math.min(1, Math.sqrt(x * x + y * y) / 4); // lying on a table there is no "down" on the screen
+      var want = Math.atan2(x, y) * 180 / Math.PI * flat;
+      want += Math.round((target - want) / 360) * 360; // the short way round
+      if (Math.abs(want - target) < 1.5) return; // a steady hand still trembles
+      target = want;
+      start();
+    }
+    // The sensor is only used while the ring can be seen
+    function update() {
+      var on = onScreen && !document.hidden && !!window.DeviceMotionEvent;
+      if (on === listening) return;
+      listening = on; before = rest = null;
+      window[on ? 'addEventListener' : 'removeEventListener']('devicemotion', moved);
+      if (!on) { leanX = leanY = 0; home.style.setProperty('--rx', '0deg'); home.style.setProperty('--ry', '0deg'); }
+    }
+    new IntersectionObserver(function (list) { onScreen = list[list.length - 1].isIntersecting; update(); }).observe(gauge);
+    document.addEventListener('visibilitychange', update);
+    // An iPhone asks first, and only after a tap
+    if (window.DeviceMotionEvent && DeviceMotionEvent.requestPermission) gauge.addEventListener('click', function () { DeviceMotionEvent.requestPermission().catch(function () {}); }, { once: true });
+  })();
+
+  // ---------- Swipe Home left or right to change the month ----------
+  (function () {
+    var home = $('tabDash'), id = null, x0 = 0, y0 = 0, t0 = 0, dx = 0, sliding = false;
+    if (!document.body.animate) return;
+    function place(x) { return { transform: 'translateX(' + x + 'px)', opacity: 1 - Math.min(.6, Math.abs(x) / 600) }; }
+    home.addEventListener('pointerdown', function (ev) {
+      id = null;
+      if (ev.pointerType === 'mouse' || !ev.isPrimary || ev.target.closest('.users, select, input')) return;
+      if (ev.clientX < 24 || ev.clientX > window.innerWidth - 24) return; // the edges belong to the phone's back gesture
+      id = ev.pointerId; x0 = ev.clientX; y0 = ev.clientY; t0 = performance.now(); dx = 0; sliding = false;
+    });
+    home.addEventListener('pointermove', function (ev) {
+      if (ev.pointerId !== id) return;
+      dx = ev.clientX - x0;
+      if (!sliding) {
+        if (Math.abs(ev.clientY - y0) > 12) { id = null; return; }
+        if (Math.abs(dx) < 12) return;
+        sliding = true;
+        try { home.setPointerCapture(id); } catch (e) {}
+      }
+      var p = place(dx); home.style.transform = p.transform; home.style.opacity = p.opacity;
+    });
+    function end(ev) {
+      if (ev.pointerId !== id) return;
+      id = null;
+      if (!sliding) return;
+      sliding = false;
+      home.style.transform = home.style.opacity = '';
+      var quick = performance.now() - t0 < 300 && Math.abs(dx) > 40, wide = window.innerWidth;
+      if (ev.type === 'pointercancel' || (Math.abs(dx) < wide * .28 && !quick)) {
+        home.animate([place(dx), place(0)], { duration: 350, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
+        return;
+      }
+      var way = dx < 0 ? -1 : 1;
+      if (calm) { shiftMonth(-way); return; }
+      home.animate([place(dx), place(way * wide)], { duration: 190, easing: 'ease-in' }).onfinish = function () {
+        shiftMonth(-way);
+        home.animate([place(-way * wide), place(0)], { duration: 420, easing: 'cubic-bezier(.16,.84,.24,1)' });
+        $('monthLabel').animate([{ opacity: 0, transform: 'translateX(' + -way * 60 + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'ease-out' });
+      };
+    }
+    home.addEventListener('pointerup', end);
+    home.addEventListener('pointercancel', end);
+  })();
+
+  // ---------- A popup grows out of the button that opened it ----------
+  (function () {
+    var from = null, at = 0, open = window.HTMLDialogElement && HTMLDialogElement.prototype.showModal;
+    if (calm || !open || !document.body.animate) return;
+    document.addEventListener('click', function (ev) {
+      if (!ev.isTrusted) return; // some buttons press another one; the one under the finger counts
+      var b = ev.target.closest && ev.target.closest('button');
+      from = b && !b.closest('dialog') ? b.getBoundingClientRect() : null;
+      at = performance.now();
+    }, true);
+    HTMLDialogElement.prototype.showModal = function () {
+      open.call(this);
+      var ok = this.id !== 'cheerDialog' && from && from.width && performance.now() - at < 700;
+      this.classList.toggle('home', !!ok);
+      if (!ok) return;
+      var w = this.offsetWidth, h = this.offsetHeight, x, y, phone = window.innerWidth <= 720;
+      x = (window.innerWidth - w) / 2; y = phone ? window.innerHeight - h : (window.innerHeight - h) / 2;
+      var home = 'translate(' + (from.left - x).toFixed(1) + 'px,' + (from.top - y).toFixed(1) + 'px) scale(' + (from.width / w).toFixed(4) + ',' + (from.height / h).toFixed(4) + ')';
+      this.style.setProperty('--home', home);
+      this.animate([{ transform: home, opacity: .4 }, { opacity: 1, offset: .3 }, { transform: 'none', opacity: 1 }], { duration: 440, easing: 'cubic-bezier(.2,.85,.25,1)' });
+      Array.prototype.forEach.call(this.children, function (n) { n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: 160, fill: 'backwards' }); });
+    };
+  })();
+
+  // ---------- A deleted expense is crumpled up and dropped ----------
+  function crumple(row) {
+    var r = row.getBoundingClientRect();
+    if (calm || !document.body.animate || !r.height || r.bottom < 0 || r.top > window.innerHeight) return;
+    var box = el('div', 'table-wrap crumple'), table = el('table'), body = el('tbody'), ball = el('i', 'ball');
+    body.appendChild(row.cloneNode(true)); table.appendChild(body); box.appendChild(table);
+    box.setAttribute('aria-hidden', 'true');
+    box.style.left = r.left + 'px'; box.style.top = r.top + 'px'; box.style.width = r.width + 'px';
+    ball.style.left = r.left + r.width / 2 + 'px'; ball.style.top = r.top + r.height / 2 + 'px';
+    document.body.appendChild(box); document.body.appendChild(ball);
+    box.animate([
+      { transform: 'none', clipPath: 'polygon(0 0, 25% 0, 50% 0, 75% 0, 100% 0, 100% 50%, 100% 100%, 75% 100%, 50% 100%, 25% 100%, 0 100%, 0 50%)' },
+      { transform: 'scale(.86,.9) rotate(-3deg)', clipPath: 'polygon(3% 8%, 24% 0, 48% 12%, 77% 2%, 97% 14%, 91% 48%, 99% 90%, 74% 98%, 52% 87%, 27% 100%, 4% 88%, 9% 52%)', offset: .4 },
+      { transform: 'scale(.18,.42) rotate(24deg)', opacity: 1, clipPath: 'polygon(14% 18%, 30% 4%, 47% 20%, 70% 6%, 88% 26%, 80% 50%, 90% 78%, 70% 92%, 50% 78%, 30% 94%, 12% 76%, 22% 50%)', offset: .92 },
+      { transform: 'scale(.12,.3) rotate(30deg)', opacity: 0, clipPath: 'polygon(14% 18%, 30% 4%, 47% 20%, 70% 6%, 88% 26%, 80% 50%, 90% 78%, 70% 92%, 50% 78%, 30% 94%, 12% 76%, 22% 50%)' }
+    ], { duration: 520, delay: 160, easing: 'ease-in', fill: 'both' }).onfinish = function () { box.remove(); };
+    ball.animate([
+      { transform: 'scale(1.5) rotate(-30deg)', opacity: 0 },
+      { transform: 'scale(1) rotate(0deg)', opacity: 1, offset: .16 },
+      { transform: 'translateY(-34px) rotate(40deg)', opacity: 1, offset: .4, easing: 'cubic-bezier(.5,0,.9,.6)' },
+      { transform: 'translate(40px,' + (window.innerHeight - r.top) + 'px) rotate(320deg)', opacity: 1 }
+    ], { duration: 1050, delay: 580, fill: 'both' }).onfinish = function () { ball.remove(); };
+  }
+
+  // ---------- A bought item hops into the basket ----------
+  function toBasket(row, name, all) {
+    if (calm || !document.body.animate) return;
+    var a = row.getBoundingClientRect(), pic = document.querySelector('#basket svg'), b = pic.getBoundingClientRect();
+    if (b.bottom < 0 || b.top > window.innerHeight || !b.height) { pic = document.querySelector('[data-tab=tabShop] svg'); b = pic.getBoundingClientRect(); } // scrolled away: use the Shop button
+    var chip = el('span', 'hop', name);
+    chip.setAttribute('aria-hidden', 'true');
+    chip.style.left = a.left + 46 + 'px'; chip.style.top = a.top + 8 + 'px';
+    document.body.appendChild(chip);
+    var dx = b.left + b.width / 2 - (a.left + 46 + chip.offsetWidth / 2), dy = b.top + b.height / 2 - (a.top + 8 + chip.offsetHeight / 2);
+    chip.animate([
+      { transform: 'scale(.8)', opacity: 0 },
+      { transform: 'translateY(-10px) scale(1.06)', opacity: 1, offset: .2 },
+      { transform: 'translate(' + dx * .6 + 'px,' + (Math.min(0, dy) - 60) + 'px) scale(.7) rotate(' + (dx < 0 ? -14 : 14) + 'deg)', opacity: 1, offset: .65 },
+      { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.12) rotate(0deg)', opacity: .5 }
+    ], { duration: 900, easing: 'cubic-bezier(.4,0,.5,1)' }).onfinish = function () {
+      chip.remove();
+      pic.animate(all ? [
+        { transform: 'none' }, { transform: 'translateY(-26px) rotate(-14deg) scale(1.25)', offset: .2 }, { transform: 'scale(1.2,.8)', offset: .4 },
+        { transform: 'translateY(-16px) rotate(12deg) scale(1.15)', offset: .58 }, { transform: 'scale(1.1,.9)', offset: .78 }, { transform: 'none' }
+      ] : [{ transform: 'none' }, { transform: 'scale(1.25,.75)', offset: .3 }, { transform: 'scale(.92,1.12)', offset: .6 }, { transform: 'none' }], { duration: all ? 1300 : 450, easing: 'ease-out' });
+    };
+  }
+
+  // ---------- A month that ended under budget is celebrated, once, in the first ten days of the next ----------
+  function celebrate() {
+    var d = new Date();
+    if (d.getDate() > 10 || !data.budget || !arrived.budget || !arrived.expenses || !familyId) return;
+    if ($('appView').hidden || !$('lockScreen').hidden || document.body.classList.contains('splashing') || document.querySelector('dialog[open]')) return;
+    var then = new Date(d.getFullYear(), d.getMonth() - 1, 1), month = then.getFullYear() + '-' + pad(then.getMonth() + 1), key = 'et.cheer.' + familyId;
+    if (localStorage.getItem(key) === month) return;
+    var spent = data.expenses.reduce(function (s, e) { return e.date.slice(0, 7) === month ? s + e.amount : s; }, 0);
+    if (!spent || spent >= data.budget) return;
+    localStorage.setItem(key, month);
+    $('cheerMonth').textContent = 'You finished ' + then.toLocaleDateString('en-IN', { month: 'long' }) + ' under budget and saved';
+    $('cheerAmount').textContent = fmt(data.budget - spent);
+    $('cheerDialog').showModal();
+    if (calm || !document.body.animate) return;
+    var colours = ['#8f7dff', '#4fd1c5', '#ffb23e', '#ff6f91', '#7ee081'];
+    for (var i = 0; i < 60; i++) (function (i) {
+      var bit = el('i', 'confetti'), drift = (Math.random() - .5) * 160, turn = 360 + Math.random() * 900;
+      bit.style.left = Math.random() * 100 + '%'; bit.style.background = colours[i % 5];
+      $('cheerDialog').appendChild(bit);
+      bit.animate([
+        { transform: 'translate(0,0) rotateX(0deg) rotateZ(0deg)' },
+        { transform: 'translate(' + drift + 'px,' + (window.innerHeight + 60) + 'px) rotateX(' + turn + 'deg) rotateZ(' + turn / 2 + 'deg)' }
+      ], { duration: 2200 + Math.random() * 1400, delay: Math.random() * 700, easing: 'cubic-bezier(.3,.2,.6,1)', fill: 'backwards' }).onfinish = function () { bit.remove(); };
+    })(i);
+  }
+  $('cheerDialog').addEventListener('click', function () { this.close(); });
+  document.addEventListener('opened', function () { setTimeout(celebrate, 1600); });
+
   // Numbers roll from the old amount to the new one.
   function countTo(id, value) {
     var s = shown[id] || (shown[id] = { at: 0, run: 0 }), node = $(id), from = s.at, run = ++s.run;
@@ -2761,12 +3069,17 @@
       pick.addEventListener('click', function () { $('shopBuyer').value = u.name; });
       who.appendChild(pick);
     });
+    var bought = data.shopping.filter(function (i) { return i.bought; }).length;
+    $('basket').hidden = !data.shopping.length;
+    $('basketText').textContent = bought + ' of ' + data.shopping.length + ' bought';
+    $('basket').style.setProperty('--full', data.shopping.length ? bought / data.shopping.length : 0);
     if (!data.shopping.length) { box.appendChild(el('div', 'empty', 'Nothing to buy. Add the first item above.')); return; }
     data.shopping.slice().sort(function (x, y) { return (x.bought - y.bought) || (x.createdAt - y.createdAt); }).forEach(function (item) {
       var row = el('div', 'row' + (item.bought ? ' done' : ''));
       var tick = el('input'); tick.type = 'checkbox'; tick.checked = item.bought;
       tick.setAttribute('aria-label', 'Bought: ' + item.name);
       tick.addEventListener('change', function () {
+        if (tick.checked) toBasket(row, item.name, data.shopping.every(function (i) { return i.bought || i.id === item.id; }));
         shopCol().doc(item.id).update({ bought: tick.checked }).catch(dbError);
         if (!tick.checked) return;
         toast('Bought: ' + item.name, [{ label: 'Add the cost', run: function () {
@@ -2934,7 +3247,7 @@
     if ($('splash')) document.addEventListener('opened', askFinger, { once: true });
     else askFinger();
   }
-  function unlock() { hiddenAt = 0; $('lockScreen').hidden = true; $('appView').inert = $('loginView').inert = false; }
+  function unlock() { hiddenAt = 0; $('lockScreen').hidden = true; $('appView').inert = $('loginView').inert = false; setTimeout(celebrate, 800); }
   // Fingerprint (Android app only). The PIN always keeps working.
   var asking = false;
   function askFinger() {
@@ -2994,7 +3307,7 @@
     if (Date.now() - hiddenAt >= wait) lockNow();
     hiddenAt = 0;
   });
-  // Screenshots and the recent apps picture are blocked while the lock is on (Android app only)
+  // The recent apps picture is hidden while the lock is on (Android app only, Android 13 or newer)
   function guardScreen() {
     var w = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.WidgetBridge;
     if (w && w.secure) w.secure({ on: !!savedPin() }).catch(function () {});
