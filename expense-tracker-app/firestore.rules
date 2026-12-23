@@ -88,6 +88,16 @@ service cloud.firestore {
           && incoming().lastMonth is string && incoming().lastMonth.matches('[0-9]{4}-[0-9]{2}');
       }
 
+      // Where to send each person's notifications; they may only write their own
+      match /pushTokens/{personId} {
+        allow read: if isFamily();
+        allow create, update: if isFamily() && request.auth.uid == personId
+          && incoming().keys().hasOnly(['token', 'at'])
+          && incoming().token is string && incoming().token.size() <= 4096
+          && incoming().at is number;
+        allow delete: if isOwner() || (request.auth != null && request.auth.uid == personId);
+      }
+
       match /shopping/{itemId} {
         // Nobody can add an item in someone else's name, or change who added it
         function honestAuthor() {

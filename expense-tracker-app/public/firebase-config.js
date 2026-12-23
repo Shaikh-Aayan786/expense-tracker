@@ -8,3 +8,6 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: "161045632499",
   appId: "1:161045632499:web:33f4987a9f42dfe5dcee86"
 };
+
+// Address of the notification service (see push-worker). Empty means notifications only while the app is open.
+window.PUSH_URL = 'https://expense-notify.shaikaaxn.workers.dev/';

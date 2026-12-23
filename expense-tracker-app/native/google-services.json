@@ -1,0 +1,40 @@
+{
+  "project_info": {
+    "project_number": "161045632499",
+    "firebase_url": "https://expense-trcker-715fd-default-rtdb.firebaseio.com",
+    "project_id": "expense-trcker-715fd",
+    "storage_bucket": "expense-trcker-715fd.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:161045632499:android:8e5ec73b7f6c596bdcee86",
+        "android_client_info": {
+          "package_name": "com.shaikhaayan.expensetracker"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "161045632499-v954p0pghutk6kcmpiaknngpg8oen931.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCNZmINMlEvHz4IT8P0-OiNptP-WSP12OQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "161045632499-v954p0pghutk6kcmpiaknngpg8oen931.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

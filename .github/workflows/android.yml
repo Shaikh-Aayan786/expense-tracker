@@ -43,6 +43,9 @@ jobs:
           cp -r native/res/. android/app/src/main/res/
           sed -i 's#</application>#    <receiver android:name=".MoneyWidget" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/money_widget_info" /></receiver>\n    </application>#' android/app/src/main/AndroidManifest.xml
           grep -c MoneyWidget android/app/src/main/AndroidManifest.xml
+      - name: Add the notification settings, once they exist
+        run: |
+          if [ -f native/google-services.json ]; then cp native/google-services.json android/app/; fi
       - name: App icon
         continue-on-error: true
         run: |

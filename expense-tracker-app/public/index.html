@@ -1124,6 +1124,7 @@
   function startData(user, id) {
     stopData();
     familyId = id;
+    setupPush(user, id);
     famRef = db.collection('families').doc(id);
     if (id === user.uid) unsub.push(famRef.collection('members').onSnapshot(function (q) { members = docs(q); showMembers(); }, loadError));
     unsub.push(famRef.onSnapshot(function (s) { var f = (s.exists && s.data()) || {}; data.budget = f.budget || 0; data.categories = f.categories || {}; data.wallets = f.wallets || {}; data.walletsAt = f.walletsAt || {}; render(); }, loadError));
@@ -2623,7 +2624,8 @@
     var item = { name: name, bought: false, createdAt: Date.now(), by: auth.currentUser.uid, byName: auth.currentUser.email };
     var buyer = $('shopBuyer').value.trim();
     if (buyer) item.buyer = buyer;
-    shopCol().add(item).catch(dbError);
+    var family = familyId;
+    shopCol().add(item).then(function (ref) { if (ref) tellPhones(family, ref.id); }).catch(dbError);
     $('shopName').value = '';
     $('shopBuyer').value = '';
   });
@@ -2646,8 +2648,33 @@
     else show();
     notifyPhone(text);
   }
+  // Notifications that arrive even when the app is closed. Off until PUSH_URL is filled in,
+  // and the phone part must not be touched before then: without Google's file it would crash.
+  function pushPlugin() {
+    var c = window.Capacitor;
+    return window.PUSH_URL && c && c.isNativePlatform && c.isNativePlatform() ? c.Plugins.PushNotifications : null;
+  }
+  function setupPush(user, family) {
+    var push = pushPlugin();
+    if (!push) return;
+    var mine = db.collection('families').doc(family).collection('pushTokens').doc(user.uid);
+    push.removeAllListeners().then(function () {
+      return push.addListener('registration', function (t) { mine.set({ token: t.value, at: Date.now() }).catch(function () {}); });
+    }).then(function () { return push.requestPermissions(); }).then(function (p) {
+      if (p.receive === 'granted') return push.register();
+    }).catch(function () {});
+  }
+  // Ask the service to tell the other phones. Only the item's number is sent, never the words.
+  function tellPhones(family, itemId) {
+    if (!window.PUSH_URL || !auth.currentUser || !auth.currentUser.getIdToken) return;
+    auth.currentUser.getIdToken().then(function (token) {
+      return fetch(window.PUSH_URL, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ familyId: family, itemId: itemId }) });
+    }).catch(function () {});
+  }
   // A notification in the phone's own notification bar (Android app only)
   function notifyPhone(text) {
+    if (pushPlugin()) return; // the service sends it, so it must not show twice
     var app = window.Capacitor && window.Capacitor.Plugins, bar = app && app.LocalNotifications;
     if (!bar) return;
     bar.requestPermissions().then(function (p) {
@@ -2912,7 +2939,7 @@
   // ---------- Start ----------
   if (configured) {
     auth.onAuthStateChanged(function (user) {
-      if (!user) { stopData(); showLogin(); return; }
+      if (!user) { if (pushPlugin()) pushPlugin().unregister().catch(function () {}); stopData(); showLogin(); return; }
       findFamily(user).then(function (id) {
         if (auth.currentUser && auth.currentUser.uid === user.uid) { startData(user, id); showApp(); }
       }).catch(function (e) { loadError(e); $('loginError').textContent = 'Could not open your family. Check your connection and reload.'; });
