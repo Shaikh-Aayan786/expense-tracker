@@ -37,6 +37,12 @@ jobs:
       - name: Let the app use the microphone
         run: |
           sed -i 's#</manifest>#    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <queries><intent><action android:name="android.speech.RecognitionService" /></intent></queries>\n</manifest>#' android/app/src/main/AndroidManifest.xml
+      - name: Add the home screen widget
+        run: |
+          cp native/java/*.java android/app/src/main/java/com/shaikhaayan/expensetracker/
+          cp -r native/res/. android/app/src/main/res/
+          sed -i 's#</application>#    <receiver android:name=".MoneyWidget" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/money_widget_info" /></receiver>\n    </application>#' android/app/src/main/AndroidManifest.xml
+          grep -c MoneyWidget android/app/src/main/AndroidManifest.xml
       - name: App icon
         continue-on-error: true
         run: |

@@ -481,6 +481,17 @@
   .table-wrap td:nth-child(4) { grid-column: 2; grid-row: 3; margin-top: 4px; }
   .table-wrap td.act { grid-column: 1 / -1; grid-row: 4; display: flex; justify-content: flex-end; margin-top: 10px; }
 
+  /* Silk behind every tab: it flows in once, then lies still */
+  #silk { position: fixed; left: 0; top: 0; width: 100%; height: 62vh; z-index: -1; pointer-events: none; overflow: hidden; animation: none !important;
+    -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+  #silk svg { position: absolute; left: -10%; top: 0; width: 120%; height: 100%; opacity: .2; }
+
+  /* Each of the other tabs has its own picture behind it */
+  .art { position: fixed; left: 0; top: 0; width: 100%; height: 66vh; z-index: -1; pointer-events: none; overflow: hidden; animation: none !important;
+    -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
+  .art svg { width: 100%; height: 100%; opacity: .2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .art svg * { transform-box: fill-box; transform-origin: center; }
+
   /* Sliding highlight under the chosen tab */
   .tabs .ink { position: absolute; left: 0; top: 0; border-radius: 20px; background: rgba(255,255,255,.17); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 26px rgba(183,168,255,.45); transition: transform .45s cubic-bezier(.3,1.35,.5,1), width .3s, height .3s; pointer-events: none; }
   .tabs .btn[aria-selected=true] { background: transparent; box-shadow: none; border-color: transparent; }
@@ -537,9 +548,9 @@
 
   /* ---------- Opening animation: ribbons, a dive into the mark, beams of light ---------- */
   #splash { position: fixed; inset: 0; z-index: 100; overflow: hidden; background: radial-gradient(circle at 50% 40%, #171228, #000 65%); }
-  #splash.go { animation: splashOut .5s 1.15s ease-in forwards; }
+  #splash.go { animation: splashOut .55s 1.15s cubic-bezier(.4,0,.6,1) forwards; }
   #splash .mark { position: absolute; left: 50%; top: 40%; width: 170px; height: 204px; margin: -102px 0 0 -85px; will-change: transform, opacity; }
-  #splash.go .mark { animation: dive .8s cubic-bezier(.6,0,.8,.4) forwards; }
+  #splash.go .mark { animation: dive .95s .5s cubic-bezier(.55,0,.7,.4) forwards; }
   #splash .mark { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
   #splash .mark:active { cursor: grabbing; }
   #splash .mark::before { content: ""; position: absolute; inset: -25%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,111,145,.42), rgba(143,125,255,.16) 60%, transparent); opacity: .7; }
@@ -554,8 +565,8 @@
   #splash.go .name { animation: nameOut .35s forwards; }
   #splash .name b { display: inline-block; opacity: 0; animation: letter .4s calc(.55s + var(--i) * .03s) ease-out forwards; }
   #splash .beams i { position: absolute; top: -5%; bottom: -5%; left: 50%; width: var(--w); background: linear-gradient(transparent, var(--c) 25%, var(--c) 75%, transparent); opacity: 0; will-change: transform, opacity; }
-  #splash.go .beams i { animation: beam 1.2s var(--d) cubic-bezier(.5,0,.8,.5) forwards; }
-  @keyframes dive { from { transform: scale(1); opacity: 1; } 70% { opacity: 0; } to { transform: scale(7); opacity: 0; } }
+  #splash.go .beams i { animation: beam 1.1s calc(var(--d) + .3s) cubic-bezier(.5,0,.8,.5) forwards; }
+  @keyframes dive { from { transform: scale(1); opacity: 1; } 80% { opacity: 0; } to { transform: scale(7); opacity: 0; } }
   @keyframes letter { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
   @keyframes nameOut { to { opacity: 0; transform: scale(1.4); } }
   @keyframes beam { 0% { opacity: 0; transform: translateX(calc(var(--x) * .12)) scaleX(.3); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateX(calc(var(--x) * 2.6)) scaleX(3); } }
@@ -619,7 +630,7 @@
   .users > .user:only-child { flex: 1 0 100%; max-width: 100%; }
   #fab.covered { opacity: 0; pointer-events: none; transform: scale(.4); animation: none; }
   /* While the opening screen is up, nothing behind it is drawn */
-  body.splashing > :not(#splash):not(script) { visibility: hidden; }
+  body.splashing:not(.ready) > :not(#splash):not(script) { visibility: hidden; }
   body.splashing > :not(#splash):not(script) * { animation-play-state: paused !important; }
   /* Blurred glass and endlessly moving backgrounds are what make a phone stutter */
   @media (pointer: coarse) {
@@ -631,6 +642,7 @@
   /* ---------- Nothing moves unless you do something ---------- */
   .aurora, .empty, #fab, #remainTile::before, .liquid i, #splash .hint { animation: none !important; }
   #splash .hint { opacity: 1; }
+  #splash.go .hint { opacity: 0; transition: opacity .2s; }
   #loginView .rain { display: none; }
   #toast { z-index: 45; } /* above the round + button, so its buttons can be pressed */
 </style>
@@ -801,6 +813,10 @@
       <input type="text" id="shopName" maxlength="60" placeholder="Milk, 2 packets" aria-label="Item to buy">
       <button class="btn primary" type="submit">Add</button>
     </form>
+    <div class="shop-add" style="margin-top: 10px">
+      <input type="text" id="shopBuyer" maxlength="40" placeholder="Who should buy it? (optional)" aria-label="Who should buy it (optional)">
+    </div>
+    <div id="shopWho" role="group" aria-label="Pick who should buy it" style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px"></div>
     <p class="note" id="shopNote">Everyone in your family sees this list. Tick an item when you buy it.</p>
     <div id="shopList"></div>
   </div>
@@ -829,6 +845,7 @@
     <p class="note" id="loanSummary"></p>
     <div id="loanList"></div>
   </div>
+      <div id="silk" aria-hidden="true"><svg viewBox="0 0 400 300" preserveAspectRatio="none"><defs><linearGradient id="silk1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8f7dff" stop-opacity="0"/><stop offset=".45" stop-color="#8f7dff" stop-opacity=".75"/><stop offset=".62" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#4fd1c5" stop-opacity="0"/></linearGradient></defs><path fill="url(#silk1)" d="M0 60C90 0 150 150 250 105S360 30 400 55V95C350 80 310 165 230 160S90 70 0 130Z"/><path fill="none" stroke="url(#silk1)" stroke-width="1" d="M0 75C90 20 150 165 250 120S360 50 400 70"/></svg><svg viewBox="0 0 400 300" preserveAspectRatio="none"><defs><linearGradient id="silk2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff6f91" stop-opacity="0"/><stop offset=".45" stop-color="#ff6f91" stop-opacity=".75"/><stop offset=".62" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#8f7dff" stop-opacity="0"/></linearGradient></defs><path fill="url(#silk2)" d="M0 150C80 200 160 80 240 130S350 210 400 150V175C350 250 270 175 220 170S80 260 0 190Z"/><path fill="none" stroke="url(#silk2)" stroke-width="1" d="M0 165C80 215 160 100 240 145S350 225 400 160"/></svg><svg viewBox="0 0 400 300" preserveAspectRatio="none"><defs><linearGradient id="silk3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4fd1c5" stop-opacity="0"/><stop offset=".45" stop-color="#4fd1c5" stop-opacity=".75"/><stop offset=".62" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#b7a8ff" stop-opacity="0"/></linearGradient></defs><path fill="url(#silk3)" d="M0 215C100 150 170 270 270 215S360 140 400 185V200C340 180 320 260 250 255S90 205 0 250Z"/><path fill="none" stroke="url(#silk3)" stroke-width="1" d="M0 228C100 165 170 283 270 228S360 155 400 195"/></svg></div>
   </main>
   <button type="button" id="fab" aria-label="Add expense">+</button>
 </section>
@@ -942,7 +959,7 @@
 <dialog id="pinDialog">
   <form id="pinForm" novalidate>
     <h3>App lock</h3>
-    <p>Choose a 4 digit PIN for this phone. Leave it empty to turn the lock off.</p>
+    <p>Choose a 4 digit PIN for this phone. Leave it empty to turn the lock off. In the Android app you can then open it with your fingerprint too.</p>
     <div class="field"><label for="pinNew">New PIN</label><input type="password" id="pinNew" inputmode="numeric" maxlength="4" autocomplete="off"></div>
     <div class="error" id="pinError" role="alert"></div>
     <div class="dialog-actions"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="submit">Save</button></div>
@@ -955,6 +972,7 @@
     <div class="field"><label for="pinTry">Enter your PIN</label><input type="password" id="pinTry" inputmode="numeric" maxlength="4" autocomplete="off"></div>
     <div class="error" id="unlockError" role="alert"></div>
     <button class="btn primary" type="submit">Open</button>
+    <button class="btn" type="button" id="bioBtn" style="width:100%;margin-top:10px" hidden>Use fingerprint</button>
     <p class="note"><button class="btn link" type="button" id="pinForgot">Forgot PIN? Log out</button></p>
   </form>
 </div>
@@ -1099,6 +1117,10 @@
       return localStorage.getItem(saved) || user.uid; // no internet: use what was true last time
     });
   }
+  function showOnWidget(amount, detail) {
+    var w = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.WidgetBridge;
+    if (w) w.update({ amount: amount, detail: detail }).catch(function () {});
+  }
   function startData(user, id) {
     stopData();
     familyId = id;
@@ -1114,6 +1136,7 @@
     }));
   }
   function stopData() {
+    showOnWidget('', '');
     unsub.forEach(function (fn) { fn(); });
     unsub = []; famRef = null; familyId = null; members = [];
     data = { budget: 0, categories: {}, users: [], expenses: [], loans: [], shopping: [], recurring: [], wallets: {}, walletsAt: {} };
@@ -1265,6 +1288,13 @@
     var total = monthExp.reduce(function (s, e) { return s + e.amount; }, 0);
     var budget = data.budget || 0;
     var remaining = budget - total;
+
+    // The home screen widget always shows the present month
+    var today = new Date(), thisMonth = today.getFullYear() + '-' + pad(today.getMonth() + 1);
+    if (data.budget) {
+      var used = data.expenses.reduce(function (s, e) { return e.date.slice(0, 7) === thisMonth ? s + e.amount : s; }, 0);
+      showOnWidget(fmt(data.budget - used), 'of ' + fmt(data.budget) + ' left in ' + today.toLocaleDateString('en-IN', { month: 'long' }));
+    }
 
     // Summary
     $('budgetValue').textContent = budget ? fmt(budget) : 'Not set';
@@ -1836,28 +1866,33 @@
     var angle = 0, pulled = 0, held = null, launching = false;
     var NEED = 150; // pixels of swiping, in one go or back and forth
     function turned(deg) { return 'rotateY(' + deg + 'deg)'; }
+    // Everything is started in one go and overlaps, so nothing ever comes to a stop and starts again
     function open() {
       splash.classList.add('go');
-      // Bring the app back only once the zoom has finished, so drawing it cannot make the zoom hitch
       setTimeout(function () {
-        document.body.classList.remove('splashing');
+        document.body.classList.remove('splashing', 'ready');
         document.dispatchEvent(new Event('opened'));
-      }, 1000);
+      }, 1150); // as the opening screen starts to fade
       setTimeout(function () {
         splash.remove();
         if (!$('lockScreen').hidden) $('pinTry').focus();
-      }, 1700);
+      }, 1750);
     }
     function launch(way) {
       if (launching) return;
       launching = true; held = null;
       if (navigator.vibrate) navigator.vibrate(30);
-      if (!flip.animate) return open();
-      var end = (Math.round(angle / 360) + way * 3) * 360;
-      flip.style.transition = 'none';
-      var spin = flip.animate([{ transform: turned(angle) }, { transform: turned(end) }], { duration: 1100, easing: 'cubic-bezier(.5,0,.85,.65)', fill: 'forwards' });
-      spin.onfinish = open;
+      if (flip.animate) {
+        // At most about a turn and a half: a faster spin flickers on a phone screen
+        var end = (Math.round(angle / 360) + way) * 360;
+        flip.style.transition = 'none';
+        flip.animate([{ transform: turned(angle) }, { transform: turned(end) }], { duration: 1000, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' });
+      }
+      open();
     }
+    window.addEventListener('load', function () {
+      setTimeout(function () { if (document.body.classList.contains('splashing')) document.body.classList.add('ready'); }, 700);
+    });
     if (still) splash.remove();
     else {
       document.body.classList.add('splashing');
@@ -1965,7 +2000,7 @@
       fx('.pair > div', [{ opacity: 0, transform: 'translateY(30px)' }, { opacity: 1, transform: 'none' }], 380, 110);
       fx('.actions-row .action', [{ opacity: 0, transform: 'perspective(500px) rotateY(-180deg) scale(.4)' }, { opacity: 1, transform: 'perspective(500px) rotateY(0deg) scale(1)' }], 500, 110, 900);
       fx('.tabs [data-tab]', [{ transform: 'translateY(70px)' }, { transform: 'none' }], 200, 70);
-    }, 1150); });
+    }, 0); });
 
     // Changing month sweeps the figures in from that side
     [['prevMonth', -1], ['nextMonth', 1]].forEach(function (p) {
@@ -1999,6 +2034,70 @@
     }, { threshold: .25 });
     watcher.observe($('healthCard'));
     watcher.observe(document.querySelector('.donut-card'));
+  })();
+
+  // ---------- A different picture behind every tab ----------
+  // Home: silk. Tasks: ticks drawing themselves. Shop: bubbles rising.
+  // Budget: columns growing. Lent: two arrows going out and coming back.
+  // Each plays once when the tab opens and then lies still.
+  (function () {
+    var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches || !document.body.animate;
+    var main = document.querySelector('main'), scenes = { tabDash: $('silk') }, current = 'tabDash';
+    function scene(tab, shapes) {
+      var box = el('div', 'art'); box.setAttribute('aria-hidden', 'true'); box.hidden = true;
+      box.innerHTML = '<svg viewBox="0 0 400 500" preserveAspectRatio="xMidYMin slice">' + shapes + '</svg>';
+      main.appendChild(box); scenes[tab] = box;
+    }
+    var colours = ['#8f7dff', '#4fd1c5', '#ff6f91', '#b7a8ff'];
+    scene('tabTasks', [[60, 90, 1], [300, 60, .7], [200, 190, 1.4], [70, 300, .8], [320, 280, 1.1]].map(function (t, i) {
+      return '<g transform="translate(' + t[0] + ' ' + t[1] + ') scale(' + t[2] + ')" stroke="' + colours[i % 4] + '">' +
+        '<circle r="34" stroke-width="3" pathLength="1" stroke-dasharray="1"/><path d="M-15 1L-4 13L18 -12" stroke-width="7" pathLength="1" stroke-dasharray="1"/></g>';
+    }).join(''));
+    scene('tabShop', [[50, 120, 34], [130, 60, 18], [330, 100, 48], [240, 170, 24], [90, 270, 52], [200, 320, 16], [350, 290, 30], [270, 60, 12]].map(function (c, i) {
+      return '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="' + c[2] + '" fill="' + colours[i % 4] + '" fill-opacity=".45" stroke="' + colours[i % 4] + '" stroke-width="2"/>';
+    }).join(''));
+    scene('tabBudget', [110, 170, 140, 230, 200, 280, 320].map(function (h, i) {
+      return '<rect x="' + (18 + i * 54) + '" y="' + (380 - h) + '" width="34" height="' + h + '" rx="10" fill="' + colours[i % 4] + '"/>';
+    }).join(''));
+    scene('tabLoans',
+      '<g stroke="#4fd1c5" stroke-width="9"><path d="M30 190C90 60 300 60 360 150" pathLength="1" stroke-dasharray="1"/><path d="M362 112L362 152L322 150" pathLength="1" stroke-dasharray="1"/></g>' +
+      '<g stroke="#ff6f91" stroke-width="9"><path d="M370 230C310 360 100 360 40 270" pathLength="1" stroke-dasharray="1"/><path d="M38 308L38 268L78 270" pathLength="1" stroke-dasharray="1"/></g>');
+
+    var soft = 'cubic-bezier(.16,.84,.24,1)';
+    function play(shape, frames, time, delay) {
+      shape.getAnimations().forEach(function (a) { a.cancel(); });
+      shape.animate(frames, { duration: time, delay: delay, easing: soft, fill: 'backwards' });
+    }
+    function each(tab, selector, fn) { Array.prototype.forEach.call(scenes[tab].querySelectorAll(selector), fn); }
+    function draw(shape, time, delay) { play(shape, [{ strokeDashoffset: 1, opacity: 0 }, { opacity: 1, offset: .05 }, { strokeDashoffset: 0, opacity: 1 }], time, delay); }
+    var moves = {
+      tabDash: function () { each('tabDash', 'svg', function (r, i) {
+        var side = i % 2 ? 1 : -1;
+        play(r, [
+          { opacity: 0, transform: 'translate3d(' + side * 70 + '%,' + (30 - i * 30) + 'px,0) scaleY(1.7) skewX(' + side * 24 + 'deg)' },
+          { opacity: .3, offset: .45 },
+          { opacity: .2, transform: 'translate3d(0,0,0) scaleY(1) skewX(0deg)' }
+        ], 2600, i * 170);
+      }); },
+      tabTasks: function () { each('tabTasks', 'circle, path', function (n, i) { draw(n, 900, Math.floor(i / 2) * 220 + (i % 2) * 420); }); },
+      tabShop: function () { each('tabShop', 'circle', function (n, i) {
+        play(n, [{ opacity: 0, transform: 'translateY(420px) scale(.3)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }], 1700, i * 110);
+      }); },
+      tabBudget: function () { each('tabBudget', 'rect', function (n, i) {
+        n.style.transformOrigin = 'bottom';
+        play(n, [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], 1100, i * 120);
+      }); },
+      tabLoans: function () { each('tabLoans', 'path', function (n, i) { draw(n, i % 2 ? 400 : 1300, [0, 1100, 500, 1600][i]); }); }
+    };
+    function show(tab) {
+      current = tab;
+      Object.keys(scenes).forEach(function (k) { scenes[k].hidden = k !== tab; });
+      if (!still) moves[tab]();
+    }
+    document.addEventListener('opened', function () { show(current); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (b) {
+      b.addEventListener('click', function () { show(b.getAttribute('data-tab')); });
+    });
   })();
 
   // ---------- Remodelled interactions ----------
@@ -2521,8 +2620,12 @@
     ev.preventDefault();
     var name = $('shopName').value.trim();
     if (!name) return;
-    shopCol().add({ name: name, bought: false, createdAt: Date.now(), by: auth.currentUser.uid, byName: auth.currentUser.email }).catch(dbError);
+    var item = { name: name, bought: false, createdAt: Date.now(), by: auth.currentUser.uid, byName: auth.currentUser.email };
+    var buyer = $('shopBuyer').value.trim();
+    if (buyer) item.buyer = buyer;
+    shopCol().add(item).catch(dbError);
     $('shopName').value = '';
+    $('shopBuyer').value = '';
   });
   // Tell this person about items someone else in the family has added since they last looked
   function tellNewItems(user, family, fromCache) {
@@ -2534,8 +2637,8 @@
     localStorage.setItem(key, JSON.stringify((seen || []).concat(ids.filter(function (i) { return !seen || seen.indexOf(i) < 0; })).slice(-500)));
     if (!fresh.length) return;
     var who = String(fresh[0].byName || 'Someone').split('@')[0];
-    var text = fresh.length === 1 ? who + ' added ' + fresh[0].name + ' to the shopping list'
-      : fresh.length + ' new items on the shopping list: ' + fresh.map(function (i) { return i.name; }).slice(0, 4).join(', ');
+    var text = fresh.length === 1 ? who + ' added ' + fresh[0].name + ' to the shopping list' + (fresh[0].buyer ? '. ' + fresh[0].buyer + ' has to buy it' : '. We have to buy it')
+      : fresh.length + ' new items on the shopping list: ' + fresh.map(function (i) { return i.name + (i.buyer ? ' (' + i.buyer + ')' : ''); }).slice(0, 4).join(', ');
     function show() {
       toast(text, [{ label: 'View', run: function () { document.querySelector('[data-tab=tabShop]').click(); } }], 10000);
     }
@@ -2555,6 +2658,13 @@
   function renderShopping() {
     var box = $('shopList');
     box.textContent = '';
+    var who = $('shopWho');
+    who.textContent = '';
+    data.users.forEach(function (u) {
+      var pick = el('button', 'btn small', u.name); pick.type = 'button';
+      pick.addEventListener('click', function () { $('shopBuyer').value = u.name; });
+      who.appendChild(pick);
+    });
     if (!data.shopping.length) { box.appendChild(el('div', 'empty', 'Nothing to buy. Add the first item above.')); return; }
     data.shopping.slice().sort(function (x, y) { return (x.bought - y.bought) || (x.createdAt - y.createdAt); }).forEach(function (item) {
       var row = el('div', 'row' + (item.bought ? ' done' : ''));
@@ -2571,6 +2681,7 @@
       });
       var info = el('div', 'grow');
       info.appendChild(el('div', 'name title', item.name));
+      if (item.buyer) info.appendChild(el('div', 'sub', 'To be bought by ' + item.buyer));
       if (item.by && auth.currentUser && item.by !== auth.currentUser.uid) info.appendChild(el('div', 'sub', 'Added by ' + String(item.byName || 'someone').split('@')[0]));
       var del = el('button', 'btn small danger', 'Remove'); del.type = 'button';
       del.addEventListener('click', function () { shopCol().doc(item.id).delete().catch(dbError); });
@@ -2724,8 +2835,24 @@
     $('lockScreen').hidden = false;
     $('appView').inert = $('loginView').inert = true;
     $('pinTry').focus();
+    if ($('splash')) document.addEventListener('opened', askFinger, { once: true });
+    else askFinger();
   }
-  function unlock() { $('lockScreen').hidden = true; $('appView').inert = $('loginView').inert = false; }
+  function unlock() { hiddenAt = 0; $('lockScreen').hidden = true; $('appView').inert = $('loginView').inert = false; }
+  // Fingerprint (Android app only). The PIN always keeps working.
+  var asking = false;
+  function askFinger() {
+    var bio = native && native.NativeBiometric;
+    if (!bio || asking || $('lockScreen').hidden) return;
+    asking = true;
+    bio.isAvailable().then(function (r) {
+      $('bioBtn').hidden = !r.isAvailable;
+      if (!r.isAvailable) return;
+      return bio.verifyIdentity({ title: 'Expense Tracker', reason: 'Open your expense tracker', negativeButtonText: 'Use PIN' })
+        .then(function () { pinFails = 0; unlock(); });
+    }).catch(function () {}).then(function () { asking = false; });
+  }
+  $('bioBtn').addEventListener('click', askFinger);
   function logOutEverything() {
     localStorage.removeItem(PIN_KEY);
     unlock();

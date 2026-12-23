@@ -100,7 +100,8 @@ service cloud.firestore {
         }
         allow read, delete: if isFamily();
         allow create, update: if isFamily() && honestAuthor()
-          && incoming().keys().hasOnly(['name', 'bought', 'createdAt', 'by', 'byName'])
+          && incoming().keys().hasOnly(['name', 'bought', 'createdAt', 'by', 'byName', 'buyer'])
+          && (!('buyer' in incoming()) || (incoming().buyer is string && incoming().buyer.size() <= 40))
           && incoming().name is string && incoming().name.size() > 0 && incoming().name.size() <= 60
           && incoming().bought is bool
           && incoming().createdAt is number;
